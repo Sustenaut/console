@@ -79,9 +79,9 @@ export function Landing({ areas, running }: { areas: OfferedArea[]; running?: Ru
   );
 }
 
-const row = "flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4";
+const row = `flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 ${panel}`;
 
-/** An action, pressed anywhere on its row. The link's name is the title alone, for a screen reader. */
+/** An action: a card pressed anywhere on it, outlined in green under the pointer. The link's name is the title alone, for a screen reader. */
 function Row({ action: a }: { action: OfferedAction }) {
   return (
     <a
@@ -90,17 +90,17 @@ function Row({ action: a }: { action: OfferedAction }) {
       rel="noopener"
       aria-labelledby={`title-${a.id}`}
       aria-describedby={`help-${a.id}`}
-      className={`group text-ink no-underline transition-colors hover:bg-sunken ${row} focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-accent`}
+      className={`text-ink no-underline transition hover:border-link hover:ring-1 hover:ring-link ${row} ${focus}`}
     >
       <span className="min-w-0 flex-1">
-        <span id={`title-${a.id}`} className="block font-bold group-hover:text-link group-hover:underline">
+        <span id={`title-${a.id}`} className="block font-bold">
           {a.title}
         </span>
         <span id={`help-${a.id}`} className="block text-sm text-muted">
           {a.help}
         </span>
       </span>
-      <span className="text-muted group-hover:text-link">
+      <span className="text-link">
         <ExternalIcon />
       </span>
     </a>
@@ -127,10 +127,7 @@ export function AreaPage({ area, running }: { area: OfferedArea; running?: Runni
         <h1 className="m-0 font-display text-3xl font-extrabold">{area.label}</h1>
         <p className="m-0 max-w-[65ch] text-muted">{area.about}</p>
       </div>
-      <ul
-        aria-label="Actions"
-        className={`m-0 flex list-none flex-col divide-y divide-rule overflow-hidden p-0 ${panel}`}
-      >
+      <ul aria-label="Actions" className="m-0 flex list-none flex-col gap-3 p-0">
         {area.actions.map((a) => (
           <li key={a.id}>{a.blocked ? <Blocked action={a} /> : <Row action={a} />}</li>
         ))}

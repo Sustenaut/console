@@ -17,7 +17,6 @@ const action = (id: string, permissions: string[] = [], site = "engine"): Action
   id,
   title: id,
   help: "",
-  verb: "Look",
   permissions,
   at: { site, path: "/" },
 });

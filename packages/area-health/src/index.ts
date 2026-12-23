@@ -11,7 +11,6 @@ export const health: Area = {
       title: "See open signals",
       help: "What is wrong now, since when, and the evidence.",
       words: ["alert", "error", "trend", "uptime", "calls"],
-      verb: "Look",
       permissions: ["observability"],
       at: { site: "observability", path: "/" },
     },

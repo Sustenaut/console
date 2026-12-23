@@ -1,0 +1,135 @@
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { After, Before, Given, Then, When } from "quickpickle";
+import { expect, vi } from "vitest";
+import { areas } from "../../app/src/areas";
+import { Console } from "../../app/src/Console";
+import { ask, names, SITES } from "./serving";
+
+// The browser's fetch goes to the real server with the headers the sign-in proxy would add.
+type World = {
+  headers?: Record<string, string>;
+  opened: string[];
+  grew: number;
+  user: ReturnType<typeof userEvent.setup>;
+};
+
+Before(async (world: World) => {
+  localStorage.clear();
+  history.replaceState(null, "", "/");
+  document.title = "";
+  Object.assign(world, { headers: undefined, opened: [], user: userEvent.setup() });
+  vi.stubGlobal("scrollTo", () => undefined);
+  vi.stubGlobal("open", (href: string, target: string, features: string) => {
+    expect([target, features]).toEqual(["_blank", "noopener"]);
+    world.opened.push(href);
+  });
+  vi.stubGlobal("fetch", async (path: string) => {
+    const a = await ask({ path, headers: world.headers, sites: SITES });
+    return new Response(a.body, { status: a.status });
+  });
+});
+After(async () => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const heading = () => screen.findByRole("heading", { level: 1 });
+const open = async () => {
+  render(<Console areas={areas} />);
+  await heading();
+};
+const sidebar = () => within(screen.getByRole("navigation", { name: "Areas" }));
+
+Given("{string} holds the roles {string}", (world: World, email: string, roles: string) => {
+  world.headers = { "x-forwarded-email": email, "x-forwarded-groups": roles };
+});
+Given("nobody is signed in", () => undefined);
+Given("the server answers with a {int}", (_: World, status: number) => {
+  vi.stubGlobal("fetch", async () => new Response("", { status }));
+});
+Given("the server can't be reached", () => {
+  vi.stubGlobal("fetch", () => Promise.reject(new TypeError("no network")));
+});
+Given("their browser refuses to store anything", () => {
+  const refuse = () => {
+    throw new DOMException("denied", "SecurityError");
+  };
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(refuse);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(refuse);
+});
+Given("they are on a phone", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+});
+
+When("they open {string}", async (world: World, path: string) => {
+  history.replaceState(null, "", path);
+  await open();
+  world.grew = history.length;
+});
+When("they load the page again", async () => {
+  cleanup();
+  await open();
+});
+When("they press {string}", (world: World, name: string) => world.user.click(screen.getByRole("button", { name })));
+When("they follow {string}", (world: World, name: string) => world.user.click(screen.getByRole("link", { name })));
+When("they follow {string} in the sidebar", (world: World, name: string) =>
+  world.user.click(sidebar().getByRole("link", { name })),
+);
+When("they press Ctrl and follow {string} in the sidebar", async (world: World, name: string) => {
+  await world.user.keyboard("{Control>}");
+  await world.user.click(sidebar().getByRole("link", { name }));
+  await world.user.keyboard("{/Control}");
+});
+When("they go back", () => act(() => history.back()));
+When("they search for {string} and press Enter", async (world: World, typed: string) => {
+  await world.user.keyboard("{Control>}k{/Control}");
+  await world.user.type(screen.getByRole("combobox"), `${typed}{Enter}`);
+});
+
+Then("the page is headed {string}", (_: World, text: string) =>
+  waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(text)),
+);
+Then("the page says {string}", (_: World, text: string) => {
+  expect(document.body.textContent).toContain(text);
+});
+Then("the page does not say {string}", (_: World, text: string) => {
+  expect(document.body.textContent).not.toContain(text);
+});
+Then("the sidebar lists {string}", (_: World, labels: string) => {
+  expect(
+    sidebar()
+      .getAllByRole("link")
+      .map((a) => a.textContent),
+  ).toEqual(names(labels));
+});
+Then("the breadcrumbs are {string}", (_: World, labels: string) => {
+  const crumbs = within(screen.getByRole("navigation", { name: "Breadcrumb" })).getAllByRole("listitem");
+  expect(crumbs.map((c) => c.textContent?.replace(/[^\w ]/g, "").trim())).toEqual(names(labels));
+});
+const link = (name: string) => screen.getAllByRole("link", { name: new RegExp(`^${name}`) })[0] as HTMLAnchorElement;
+Then("the link {string} goes to {string}", (_: World, name: string, href: string) => {
+  expect(link(name).getAttribute("href")).toBe(href);
+});
+Then("the link {string} goes to {string} in a new tab", (_: World, name: string, href: string) => {
+  expect([link(name).href, link(name).target, link(name).rel]).toEqual([href, "_blank", "noopener"]);
+});
+Then("there is a button {string}", (_: World, name: string) => {
+  screen.getByRole("button", { name });
+});
+Then("the address is {string}", (_: World, path: string) => {
+  expect(location.pathname).toBe(path);
+});
+Then("the window is titled {string}", (_: World, title: string) => {
+  expect(document.title).toBe(title);
+});
+Then("the page has the focus", () => {
+  expect(document.activeElement?.id).toBe("page");
+});
+Then("the browser's history has not grown", (world: World) => {
+  expect(history.length).toBe(world.grew);
+});
+Then("{string} opens in a new tab", (world: World, href: string) => {
+  expect(world.opened).toEqual([href]);
+});

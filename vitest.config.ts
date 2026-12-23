@@ -1,0 +1,24 @@
+import { quickpickle } from "quickpickle";
+import { defineConfig } from "vitest/config";
+
+// The scenarios (tests/features/), Gherkin run by quickpickle on vitest: the console drawn in jsdom
+// against the real server, as a browser behind the sign-in proxy sees it. The LCOV report goes to
+// the CI's sonar job (coverage/lcov.info).
+export default defineConfig({
+  plugins: [quickpickle()],
+  test: {
+    environment: "jsdom",
+    include: ["tests/features/*.feature"],
+    setupFiles: ["tests/steps/console.steps.tsx", "tests/steps/server.steps.ts", "tests/steps/areas.steps.ts"],
+    server: { deps: { inline: ["quickpickle", "@sustenaut/ui"] } },
+    coverage: {
+      provider: "v8",
+      include: ["app/src/**/*.{ts,tsx}", "server/src/**/*.ts", "packages/*/src/**/*.ts"],
+      // The two entry points: the image's check in deploy.yml starts the built ones.
+      exclude: ["app/src/main.tsx", "server/src/main.ts"],
+      reporter: ["text", "lcov"],
+      reportsDirectory: "coverage",
+      thresholds: { lines: 100, branches: 95 },
+    },
+  },
+});

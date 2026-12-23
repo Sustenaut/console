@@ -1,0 +1,17 @@
+# The console on the Sustenaut k3s server (shared-infra's infra/hetzner.tf), namespace console: the
+# app, the sign-in proxy in front of it and the ingress for console.sustenaut.eu. Rendered by
+# .github/workflows/deploy.yml (pubdeploy's k8s-deploy.yml) with the image it just built and
+# applied by sustenaut-deploy on the server. Not here (the deploy identity may not manage them):
+# the Secret console-secrets and admin/network-policy.yaml, which the deploy walk applies
+# (pubrules.json's deploy block, README.md "Deploying").
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: console
+resources:
+  - service-accounts.yaml
+  - app.yaml
+  - oauth2-proxy.yaml
+  - ingress.yaml
+images:
+  - name: ghcr.io/sustenaut/console
+    newTag: unset

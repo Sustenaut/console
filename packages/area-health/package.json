@@ -1,0 +1,11 @@
+{
+  "name": "@console/area-health",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@console/contract": "0.0.0"
+  }
+}

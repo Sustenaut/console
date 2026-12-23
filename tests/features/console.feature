@@ -1,0 +1,124 @@
+Feature: The console, one place to run the platform from
+  Every action a person may use is one click or one search away, whatever service does it. The
+  sidebar, the search and the pages come from the areas' own lists.
+
+  Scenario: The landing page shows what a person can do, by area
+    Given "dana@example.org" holds the roles "convergence, observability"
+    When they open "/"
+    Then the page is headed "What do you want to do?"
+    And the sidebar lists "Approvals, Services, Health, Maintenance, Access"
+    And the link "Open an admin window" goes to "https://engine.example.org/freezes" in a new tab
+
+  Scenario: What the console can't read is never called clear
+    Given "dana@example.org" holds the roles "convergence, observability"
+    When they open "/"
+    Then the page says "The console can't read these yet"
+    And the link "Signals that are open" goes to "https://signals.example.org/" in a new tab
+    And the page does not say "Nothing needs you"
+
+  Scenario: A person with none of the watched areas is told so
+    Given "dana@example.org" holds the roles ""
+    When they open "/"
+    And they press "Notifications"
+    Then the page says "No page of yours has anything that waits for you."
+
+  Scenario: An area's page shows every action there, and what a blocked one needs
+    Given "dana@example.org" holds the roles ""
+    When they open "/access"
+    Then the page is headed "Access"
+    And the breadcrumbs are "Home, Access"
+    And the page says "Needs the role access-proposer"
+
+  Scenario: Going to an area changes the page in place, and Back returns
+    Given "dana@example.org" holds the roles "convergence"
+    When they open "/"
+    And they follow "Maintenance" in the sidebar
+    Then the page is headed "Maintenance"
+    And the address is "/maintenance"
+    And the window is titled "Maintenance · Sustenaut"
+    And the page has the focus
+    When they go back
+    Then the page is headed "What do you want to do?"
+
+  Scenario: The logo leads to the landing page
+    Given "dana@example.org" holds the roles "convergence"
+    When they open "/services"
+    And they follow "Sustenaut, to the landing page"
+    Then the page is headed "What do you want to do?"
+
+  Scenario: Following the link to the page already shown changes nothing
+    Given "dana@example.org" holds the roles "convergence"
+    When they open "/services"
+    And they follow "Services" in the sidebar
+    Then the page is headed "Services"
+    And the browser's history has not grown
+
+  Scenario: A link pressed with Ctrl is the browser's
+    Given "dana@example.org" holds the roles "convergence"
+    When they open "/"
+    And they press Ctrl and follow "Services" in the sidebar
+    Then the page is headed "What do you want to do?"
+
+  Scenario: Finding an action by a word that is not in its name
+    Given "dana@example.org" holds the roles "convergence"
+    When they open "/"
+    And they search for "tunnel" and press Enter
+    Then "https://engine.example.org/freezes" opens in a new tab
+
+  Scenario Outline: An address that is no page for this person
+    Given "dana@example.org" holds the roles "notebooks"
+    When they open "<path>"
+    Then the page is headed "No such page"
+
+    Examples:
+      | path       |
+      | /nowhere   |
+      | /approvals |
+
+  Scenario: The sidebar stays as the person left it
+    Given "dana@example.org" holds the roles "convergence"
+    When they open "/"
+    And they press "Show only the sidebar's icons"
+    And they load the page again
+    Then there is a button "Hide the sidebar"
+
+  Scenario: A browser that stores nothing still has a sidebar
+    Given "dana@example.org" holds the roles "convergence"
+    And their browser refuses to store anything
+    When they open "/"
+    And they press "Show only the sidebar's icons"
+    Then there is a button "Hide the sidebar"
+
+  Scenario: On a phone the sidebar opens over the page and closes once followed
+    Given "dana@example.org" holds the roles "convergence"
+    And they are on a phone
+    When they open "/"
+    And they press "Show the sidebar"
+    And they follow "Services" in the sidebar
+    Then the page is headed "Services"
+    And there is a button "Show the sidebar"
+
+  Scenario: The account menu says who is signed in, and signs them out
+    Given "dana@example.org" holds the roles "convergence, release"
+    When they open "/"
+    And they press "Account"
+    Then the page says "dana@example.org"
+    And the page says "convergence, release"
+    And the link "Sign out" goes to "/oauth2/sign_out?rd=%2F"
+
+  Scenario: A sign-in that ended says so, and comes back to the same page
+    Given nobody is signed in
+    When they open "/services"
+    Then the page is headed "You are signed out"
+    And the link "Sign in again" goes to "/oauth2/start?rd=%2Fservices"
+
+  Scenario Outline: A server that does not say who is signed in
+    Given the server <fails>
+    When they open "/"
+    Then the page is headed "The console could not find out who you are"
+    And the link "Try again" goes to "/"
+
+    Examples:
+      | fails              |
+      | answers with a 502 |
+      | can't be reached   |

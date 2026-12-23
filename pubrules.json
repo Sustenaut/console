@@ -1,0 +1,99 @@
+{
+  "kind": "service",
+  "ci": {
+    "with": {
+      "setup": "npm ci --ignore-scripts",
+      "test": "npm test",
+      "coverage-report": "coverage/lcov.info"
+    }
+  },
+  "protect": {
+    "checks": [
+      "ci / passed",
+      "integrations / scan"
+    ],
+    "tags": false
+  },
+  "bitwarden": {
+    "version": 1,
+    "project": "Sustenaut",
+    "terraform": {
+      "dir": ".",
+      "secrets": "declared"
+    },
+    "to_github": [
+      {
+        "from": "sustenaut-deploy-ssh-key",
+        "to": "SUSTENAUT_DEPLOY_SSH_KEY",
+        "kind": "secret"
+      },
+      {
+        "from": "TS_GH_OAUTH_CLIENT_ID",
+        "to": "TS_GH_OAUTH_CLIENT_ID",
+        "kind": "secret"
+      },
+      {
+        "from": "TS_GH_OAUTH_SECRET",
+        "to": "TS_GH_OAUTH_SECRET",
+        "kind": "secret"
+      },
+      {
+        "from": "sustenaut-server",
+        "to": "SUSTENAUT_SERVER",
+        "kind": "variable"
+      },
+      {
+        "from": "sustenaut-known-hosts",
+        "to": "SUSTENAUT_KNOWN_HOSTS",
+        "kind": "variable"
+      }
+    ]
+  },
+  "deploy": {
+    "version": 2,
+    "providers": [
+      {
+        "distribution": "pubdeploy",
+        "wheel": "https://github.com/Sustenaut/pubdeploy/releases/download/v0.20.2/pubdeploy-0.20.2-py3-none-any.whl",
+        "sha256": "fb01c6b519a15fd5d6b4c3c2847487fcb4fcc8dfc366c07fe0cf13c329a8eb85"
+      },
+      {
+        "distribution": "pubsec",
+        "wheel": "https://github.com/Sustenaut/pubsec/releases/download/v0.9.1/pubsec-0.9.1-py3-none-any.whl",
+        "sha256": "c299a472994c285224ad76cbd9a9e0ab6ded48e9e95a6b982d0c4059354b08c7"
+      }
+    ],
+    "namespace": "console",
+    "host": "console.sustenaut.eu",
+    "workflow": "deploy.yml",
+    "gate": "DEPLOY_CONSOLE",
+    "needs": [
+      {
+        "type": "k8s.manifests",
+        "path": "k8s/admin/network-policy.yaml"
+      },
+      {
+        "type": "bitwarden.secret",
+        "name": "auth-console-client-secret",
+        "secret": {
+          "name": "console-secrets",
+          "key": "client-secret"
+        }
+      },
+      {
+        "type": "bitwarden.generated",
+        "name": "console-cookie-secret",
+        "shape": "oauth2-proxy-cookie",
+        "secret": {
+          "name": "console-secrets",
+          "key": "cookie-secret"
+        }
+      }
+    ]
+  },
+  "mirror": {
+    "wheels": "https://storage.sustenaut.eu/wheels",
+    "terraform": "https://storage.sustenaut.eu/terraform",
+    "pypi": "https://storage.sustenaut.eu/pypi"
+  }
+}

@@ -1,0 +1,42 @@
+Feature: Area packages, each on its own
+  An area says what can be done there and nothing about any other. Only the contract is shared, so
+  an area can be changed, moved or left out alone.
+
+  Scenario: The areas in this build are sound
+    When the console's own areas are checked
+    Then there are no problems
+
+  Scenario: Mistakes in an area are named
+    Given an area "api" with the action "other.look"
+    And an area "health" with the action "health.look", watching "health.gone"
+    And an area "health" with the action "health.look"
+    When the areas are checked
+    Then the problems are
+      | "api" can't be an area's key: it is its address        |
+      | The action "other.look" must start with "api."         |
+      | "health" watches "health.gone", which is no action of its own |
+      | Two areas have the key "health"                        |
+      | Two actions have the id "health.look"                  |
+
+  Scenario: An instance without a site has none of its actions
+    Given the instance has the sites "engine"
+    When a person holding "" looks for an action on "engine"
+    Then they are offered "odd.open"
+    When a person holding "" looks for an action on "notes"
+    Then they are offered ""
+
+  Scenario: A site named like an object's own property is no site
+    Given the instance has the sites ""
+    When a person holding "" looks for an action on "constructor"
+    Then they are offered ""
+
+  Scenario: A blocked action names every role that would do
+    Given the instance has the sites "engine"
+    When a person holding "" looks for an action for the roles "a, b, c"
+    Then it is blocked, saying "Needs the role a, b or c"
+
+  Scenario: An area reaches the contract and nothing else of the console
+    When the packages' imports are read
+    Then every area package imports only "@console/contract, @sustenaut/ui, react"
+    And the contract package imports only "@sustenaut/ui"
+    And every area package is in the console

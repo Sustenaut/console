@@ -1,0 +1,102 @@
+# oauth2-proxy signs people in with the team realm at auth.sustenaut.eu (Keycloak: a passkey or an
+# emailed code), as the console's own client there (`console`, Sustenaut/auth's realm/team.json).
+# Its secret and the cookie's come from the Secret console-secrets, which the deploy walk fills.
+#
+# It lets in every team member: the console shows each person the actions their roles allow, and
+# the service that does the work checks the role itself.
+#
+# What the console needs of it: X-Forwarded-Email and X-Forwarded-Groups (the person's roles, from
+# the access claim). The person's token stays in the proxy's encrypted cookie: nothing is passed on
+# until a service checks it itself.
+#
+# Open without sign-in: /healthz alone.
+apiVersion: v1
+kind: Service
+metadata:
+  name: oauth2-proxy
+spec:
+  selector:
+    app: oauth2-proxy
+  ports:
+    - name: http
+      port: 4180
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oauth2-proxy
+spec:
+  replicas: 2 # the session is in the cookie, so either answers
+  selector:
+    matchLabels:
+      app: oauth2-proxy
+  template:
+    metadata:
+      labels:
+        app: oauth2-proxy
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.5
+          args:
+            - --provider=keycloak-oidc
+            - --oidc-issuer-url=https://auth.sustenaut.eu/realms/team
+            - --client-id=console
+            - --code-challenge-method=S256
+            - --scope=openid email profile
+            - --http-address=0.0.0.0:4180
+            - --upstream=http://app:8080/
+            - --redirect-url=https://console.sustenaut.eu/oauth2/callback
+            # Sign out ends the person's session at auth.sustenaut.eu too, so the next page asks
+            # them to sign in and every other site's session ends at its next refresh.
+            - --backend-logout-url=https://auth.sustenaut.eu/realms/team/protocol/openid-connect/logout?id_token_hint={id_token}
+            - --reverse-proxy=true
+            # Trust X-Forwarded-* only from the cluster's pods (k3s's cluster-cidr), where Traefik runs.
+            - --trusted-proxy-ip=10.42.0.0/16
+            - --email-domain=*
+            - --oidc-groups-claim=access
+            # A request from the page's script gets a 401, not the sign-in page.
+            - --api-route=^/api/
+            - --cookie-refresh=4m
+            - --cookie-name=__Host-console
+            - --cookie-secure=true
+            - --cookie-samesite=lax
+            - --skip-provider-button=true
+            - --skip-auth-route=GET=^/healthz$
+            - --silence-ping-logging=true
+          env:
+            - name: OAUTH2_PROXY_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: console-secrets
+                  key: client-secret
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: console-secrets
+                  key: cookie-secret
+          ports:
+            - name: http
+              containerPort: 4180
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi

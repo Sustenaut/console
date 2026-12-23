@@ -1,0 +1,72 @@
+# The console (../Dockerfile): serves its page and says who oauth2-proxy signed in. It keeps
+# nothing, holds no secret and calls no service, so two run and either may go.
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+spec:
+  selector:
+    app: console
+  ports:
+    - name: http
+      port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: console
+  template:
+    metadata:
+      labels:
+        app: console
+    spec:
+      serviceAccountName: app # service-accounts.yaml: no RBAC, no API token
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: ghcr.io/sustenaut/console
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # Where this instance's sites are, by the names the areas use for them
+            # (packages/area-*). An action on a site that is not listed is not shown.
+            - name: CONSOLE_SITES
+              value: |
+                {
+                  "convergence": "https://convergence.sustenaut.eu",
+                  "release": "https://release.sustenaut.eu",
+                  "observability": "https://observability.sustenaut.eu",
+                  "notebooks": "https://notebooks.sustenaut.eu",
+                  "opportunity": "https://opportunity.sustenaut.eu",
+                  "review": "https://review.sustenaut.eu",
+                  "data": "https://data.sustenaut.eu",
+                  "estimate": "https://estimate.sustenaut.eu",
+                  "plan": "https://plan.sustenaut.eu"
+                }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 256Mi

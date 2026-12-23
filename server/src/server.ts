@@ -1,0 +1,82 @@
+// The console's HTTP server: node:http, no framework, and nothing kept. It serves the built page
+// and says who is signed in. oauth2-proxy stands in front and does the signing in; only its pods
+// can reach this server (k8s/admin/network-policy.yaml), so X-Forwarded-* is the proxy's word.
+import type { Me } from "@console/contract";
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { extname, join } from "node:path";
+import type { Config } from "./config";
+
+const HEADERS = {
+  "content-security-policy":
+    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "same-origin",
+  "cross-origin-opener-policy": "same-origin",
+  "strict-transport-security": "max-age=31536000",
+};
+
+const TYPES: Record<string, string> = {
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
+};
+
+/** The signed-in person, or undefined. The proxy may send one X-Forwarded-Groups line per role,
+ *  or one line with them all: Node joins repeated lines with a comma, so both read the same. */
+function person(req: IncomingMessage): Omit<Me, "sites"> | undefined {
+  const header = (name: string) => String(req.headers[name] ?? "").trim();
+  const email = header("x-forwarded-email");
+  if (!email) return undefined;
+  const permissions = header("x-forwarded-groups")
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return { email, permissions: [...new Set(permissions)].sort() };
+}
+
+export function createHandler({ sites, publicDir }: Config) {
+  // Read once at start: a request can then only name a file that was there, never a path.
+  const page = readFileSync(join(publicDir, "index.html"));
+  const assets = new Map<string, { body: Buffer; etag: string }>(
+    readdirSync(publicDir, { recursive: true, withFileTypes: true })
+      .filter((f) => f.isFile() && TYPES[extname(f.name)])
+      .map((f) => join(f.parentPath, f.name))
+      .map((path) => {
+        const body = readFileSync(path);
+        const etag = `"${createHash("sha256").update(body).digest("base64url")}"`;
+        return [`/assets/${path.slice(publicDir.length + 1)}`, { body, etag }];
+      }),
+  );
+
+  return function handle(req: IncomingMessage, res: ServerResponse): void {
+    const send = (status: number, type: string, body: string | Buffer, more: Record<string, string> = {}) => {
+      res.writeHead(status, { ...HEADERS, "cache-control": "no-store", "content-type": type, ...more });
+      res.end(req.method === "HEAD" ? undefined : body);
+    };
+    const text = (status: number, body: string, more?: Record<string, string>) =>
+      send(status, "text/plain; charset=utf-8", body, more);
+
+    if (req.method !== "GET" && req.method !== "HEAD") return text(405, "method not allowed\n", { allow: "GET, HEAD" });
+    const path = (req.url ?? "/").split("?", 1)[0];
+    if (path === "/healthz") return text(200, "ok\n");
+    if (path.startsWith("/assets/")) {
+      const asset = assets.get(path);
+      if (!asset) return text(404, "not found\n");
+      // Asked for again on each load, and sent again only once a deploy changed it.
+      const kept = { "cache-control": "no-cache", etag: asset.etag };
+      if (req.headers["if-none-match"] === asset.etag) return send(304, TYPES[extname(path)], "", kept);
+      return send(200, TYPES[extname(path)], asset.body, kept);
+    }
+    if (path === "/api/me") {
+      const who = person(req);
+      if (!who) return send(401, "application/json", '{"problem":"not signed in"}\n');
+      return send(200, "application/json", JSON.stringify({ ...who, sites } satisfies Me));
+    }
+    if (path.startsWith("/api/")) return text(404, "not found\n");
+    // Every other address is a page of the console: its script draws it, or says there is none.
+    return send(200, "text/html; charset=utf-8", page);
+  };
+}

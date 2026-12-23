@@ -1,0 +1,64 @@
+// What an area's own pages ask, passed on to its service: /api/<key>/… here is /console/<key>/…
+// there, with the signed-in person's token. The service decides what the person may see and do.
+import type { Area } from "@console/contract";
+import type { IncomingMessage } from "node:http";
+import { whole } from "./whole";
+
+const TIMEOUT = 30_000; // a change opens a pull request before it answers
+const MOST_ASKED = 16_384; // bytes, as the engine itself takes
+
+export type Passed = { status: number; body: string };
+const refused = (status: number, why: string): Passed => ({ status, body: JSON.stringify({ refused: why }) });
+
+/** The areas that have a service here, and where each one's paths begin. */
+export function routes(areas: Area[], services: Record<string, string>): Map<string, string> {
+  return new Map(
+    areas.flatMap(({ key, service }) =>
+      service && Object.hasOwn(services, service) ? [[key, `${services[service]}/console/${key}`] as const] : [],
+    ),
+  );
+}
+
+/** The sign-in is a cookie, which a browser sends along whatever page asks: so what changes
+ *  something must come from the console's own page, which the browser itself says in Origin. */
+function fromHere({ headers: { origin = "", host } }: IncomingMessage): boolean {
+  return URL.canParse(origin) && new URL(origin).host === host;
+}
+
+async function asked(req: IncomingMessage): Promise<string | undefined> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size <= MOST_ASKED) chunks.push(chunk); // the rest is read and dropped, so the answer arrives
+  }
+  return size > MOST_ASKED ? undefined : Buffer.concat(chunks).toString("utf8");
+}
+
+/** The answer of the service whose paths begin at `base` to `rest`, the path and query below it. */
+export async function pass(req: IncomingMessage, base: string, rest: string, token: string): Promise<Passed> {
+  const to = new URL(base + rest);
+  const begins = new URL(base).pathname;
+  // Read as the URL it becomes: "/../" leads out of the area, and the token goes nowhere else.
+  if (to.pathname !== begins && !to.pathname.startsWith(`${begins}/`)) return refused(404, "There is no such page");
+  const headers: Record<string, string> = { accept: "application/json", authorization: `Bearer ${token}` };
+  let body: string | undefined;
+  if (req.method === "POST") {
+    if (!fromHere(req)) return refused(403, "This was not asked from the console's own page");
+    if (!req.headers["content-type"]?.startsWith("application/json")) return refused(415, "Only JSON is taken");
+    body = await asked(req);
+    if (body === undefined) return refused(413, "That is too much text at once");
+    headers["content-type"] = "application/json";
+  } else if (req.method !== "GET") return refused(405, "Only GET and POST are taken");
+  try {
+    const signal = AbortSignal.timeout(TIMEOUT);
+    const answer = await fetch(to.href, { method: req.method, headers, body, redirect: "error", signal });
+    const text = await whole(answer);
+    JSON.parse(text); // only JSON goes on to the page
+    return { status: answer.status, body: text };
+  } catch (e) {
+    console.error(`console: ${req.method} ${begins}: no sound answer (${(e as Error).message})`);
+    const started = body === undefined ? "" : " What you asked for may have started: load the page again to see.";
+    return refused(502, `The service did not answer as it should.${started}`);
+  }
+}

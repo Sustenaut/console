@@ -5,6 +5,7 @@ export const access: Area = {
   label: "Access",
   about: "Who is on the team, and what they may do.",
   icon: "access",
+  service: "convergence",
   actions: [
     {
       id: "access.team",
@@ -12,7 +13,7 @@ export const access: Area = {
       help: "Everyone on the team, and the roles each person holds.",
       words: ["people", "permission", "set", "me", "my roles"],
       permissions: [],
-      at: { site: "convergence", path: "/access" },
+      at: { path: "/access?tab=team" },
     },
     {
       id: "access.invite",
@@ -20,7 +21,7 @@ export const access: Area = {
       help: "Sends an invitation and puts them in a role.",
       words: ["add", "person", "user", "member"],
       permissions: ["access-proposer"],
-      at: { site: "convergence", path: "/access?tab=danger&action=invite" },
+      at: { path: "/access?tab=danger&action=invite" },
     },
   ],
 };

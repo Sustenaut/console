@@ -1,0 +1,40 @@
+// The pages of an area that are drawn inside the console: what the area gives, and what it is given.
+// It never reads the browser's address, calls a service or names a site itself.
+import type { ReactNode } from "react";
+
+/** The service said no, in its own words. */
+export class Refused extends Error {
+  /** What it said besides, a line each. */
+  lines: string[];
+  constructor(message: string, lines: string[] = []) {
+    super(message);
+    this.lines = lines;
+  }
+}
+
+/** The area's own service, as the signed-in person. Paths are below the area's, "" its root. A
+ *  refusal, and an answer that never came, is thrown as `Refused`. */
+export type Service = {
+  get: <T>(path: string) => Promise<T>;
+  post: <T>(path: string, body: unknown) => Promise<T>;
+  /** The address of a page on the service's own site, for what the console does not show yet. */
+  page: (path: string) => string;
+};
+
+export type AreaProps = {
+  /** The page asked for, below the area's address: "" for /access, "ada" for /access/ada. */
+  path: string;
+  /** The address's query, without its "?". */
+  query: string;
+  /** Writes the query in the address in place, so that Back leaves the page. */
+  onQuery: (query: string) => void;
+  service: Service;
+  /** How often to ask after something that moves, in milliseconds. */
+  every: number;
+};
+
+export type AreaApp = {
+  /** What a page below the area's address adds to the breadcrumbs; the last one is its heading. */
+  crumbs: (path: string) => { label: string; href?: string }[];
+  Page: (props: AreaProps) => ReactNode;
+};

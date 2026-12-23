@@ -14,6 +14,8 @@ export default defineConfig({
       "tests/steps/server.steps.ts",
       "tests/steps/areas.steps.ts",
       "tests/steps/work.steps.ts",
+      "tests/steps/access.steps.tsx",
+      "tests/steps/pass.steps.ts",
     ],
     server: { deps: { inline: ["quickpickle", "@sustenaut/ui"] } },
     coverage: {

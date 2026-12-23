@@ -4,19 +4,20 @@ console.sustenaut.eu: one place to run the platform from. Every service's action
 frame, one search and one sign-in, so nobody has to know which site does what, or use a command
 line.
 
-**Now:** the frame, the landing page and a page for each area. Each action opens the site that
-does the work today, in a new tab. What runs at the convergence engine (an admin window, a freeze)
-shows here step by step. The areas move in one at a time; until a service can tell the
+**Now:** the frame, the landing page and a page for each area. **Access** is drawn here, from what the
+convergence engine keeps. The other areas' actions open the site that does the work today, in a new
+tab, until each moves in. What runs at the convergence engine (an admin window, a freeze)
+shows here step by step. Until a service can tell the
 console what needs a person, the console says where to look and never that all is clear.
 
 ## How it is put together
 
 | Path | What |
 |---|---|
-| `packages/contract/` | What an area says about itself (`Area`, `Action`), and what the console works out from it for one person (`offered`): the sidebar, the search, the landing page and each area's page all come from that one list. |
-| `packages/area-*/` | One package for each area: its name, what can be done there, which roles may, and where. An area imports the contract, `@sustenaut/ui` and React, and never another area or the app; `tests/features/areas.feature` fails when one does. |
+| `packages/contract/` | What an area says about itself (`Area`, `Action`), what one with pages of its own gives and is given (`AreaApp`), and what the console works out for one person (`offered`): the sidebar, the search, the landing page and each area's page all come from that one list. |
+| `packages/area-*/` | One package for each area: its name, what can be done there, which roles may, and where; and, once it has moved in, its pages (`area-access/src/app.tsx`). An area imports the contract, `@sustenaut/ui` and React, and never another area or the app; `tests/features/areas.feature` fails when one does. |
 | `app/` | The container in the browser: who is signed in, the frame ([`@sustenaut/ui`](https://github.com/Sustenaut/ui)'s `ConsoleFrame`), the addresses and the pages. Dark mode follows the device until the person presses the switch beside the bell; their browser keeps that (`src/theme.ts`). |
-| `server/` | `node:http`, no framework, nothing kept: the built page, `GET /api/me` (who the sign-in proxy signed in, and this instance's sites), `GET /api/operations` (what runs) and `/healthz`. |
+| `server/` | `node:http`, no framework, nothing kept: the built page, `GET /api/me` (who the sign-in proxy signed in, and this instance's sites), `GET /api/operations` (what runs), `/api/<area>/…` (what an area's own pages ask of its service) and `/healthz`. |
 | `k8s/` | The console behind its own oauth2-proxy. |
 | `tests/` | The scenarios (Gherkin, quickpickle on vitest): the console in jsdom against the real server. |
 
@@ -32,6 +33,15 @@ service checks itself. `CONSOLE_SERVICES` lists the sites that answer `GET /cons
 (format `operations/1`, as Sustenaut/convergence-engine's `operations.py` describes); the token goes
 to those addresses and no other, follows no redirect, and never reaches the browser. A service
 that does not answer as it should is named on the page, and nothing is ever called clear without it.
+
+**An area's own pages** ask their service through this server: `/api/access/…` goes on to
+`/console/access/…` at the site the area names as its `service`, with the person's token, and to no
+other path. A change must come from the console's own page (its `Origin`) and be JSON; the service
+decides whether the person may make it. The console gives the frame, the heading, the breadcrumbs and
+the address; the app draws the rest and knows nothing of its neighbours.
+
+**To move an area in**, serve its data at the service's `/console/<area>/…`, give the area's list a
+`service`, export an `AreaApp` from the package and name it in `app/src/apps.ts`.
 
 **To add an action**, add it to its area's list: it is then in the sidebar's area, the search and
 the landing page. **To add an area**, copy a `packages/area-*` folder, name it in the root

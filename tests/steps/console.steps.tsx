@@ -6,7 +6,8 @@ import { areas } from "../../app/src/areas";
 import { Console } from "../../app/src/Console";
 import { ask, names, SITES } from "./serving";
 
-// The browser's fetch goes to the real server with the headers the sign-in proxy would add.
+// The browser's fetch goes to the real server with the headers the browser and the sign-in proxy add.
+const HERE = { host: "console.example.org", origin: "https://console.example.org" };
 type World = {
   services?: Record<string, string>;
   headers?: Record<string, string>;
@@ -31,7 +32,9 @@ Before(async (world: World) => {
   const real = globalThis.fetch;
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
     if (path.startsWith("http://127.0.0.1:")) return real(path, init);
-    const a = await ask({ path, headers: world.headers, sites: SITES, services: world.services });
+    const { method, body } = init ?? {};
+    const headers = { ...world.headers, ...HERE, ...(init?.headers as Record<string, string>) };
+    const a = await ask({ method, path, headers, body: body as string, sites: SITES, services: world.services });
     return new Response(a.body, { status: a.status });
   });
 });
@@ -107,10 +110,17 @@ When("they load the page again", async () => {
   await import("../../app/src/early"); // what the page's head runs
   await open();
 });
-When("they press {string}", (world: World, name: string) => world.user.click(screen.getByRole("button", { name })));
-When("they follow {string}", (world: World, name: string) => world.user.click(screen.getByRole("link", { name })));
+When("they press {string}", async (world: World, name: string) =>
+  world.user.click(await screen.findByRole("button", { name })),
+);
+When("they follow {string}", async (world: World, name: string) =>
+  world.user.click(await screen.findByRole("link", { name })),
+);
 When("they follow {string} in the sidebar", (world: World, name: string) =>
   world.user.click(sidebar().getByRole("link", { name })),
+);
+When("they follow {string} in the breadcrumbs", (world: World, name: string) =>
+  world.user.click(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", { name })),
 );
 When("they press Ctrl and follow {string} in the sidebar", async (world: World, name: string) => {
   await world.user.keyboard("{Control>}");
@@ -126,9 +136,9 @@ When("they search for {string} and press Enter", async (world: World, typed: str
 Then("the page is headed {string}", (_: World, text: string) =>
   waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(text)),
 );
-Then("the page says {string}", (_: World, text: string) => {
-  expect(document.body.textContent).toContain(text);
-});
+Then("the page says {string}", (_: World, text: string) =>
+  waitFor(() => expect(document.body.textContent).toContain(text)),
+);
 Then("the page does not say {string}", (_: World, text: string) => {
   expect(document.body.textContent).not.toContain(text);
 });
@@ -141,14 +151,18 @@ Then("the sidebar lists {string}", (_: World, labels: string) => {
 });
 Then("the breadcrumbs are {string}", (_: World, labels: string) => {
   const crumbs = within(screen.getByRole("navigation", { name: "Breadcrumb" })).getAllByRole("listitem");
-  expect(crumbs.map((c) => c.textContent?.replace(/[^\w ]/g, "").trim())).toEqual(names(labels));
+  expect(crumbs.map((c) => c.textContent?.replace("›", "").trim())).toEqual(names(labels));
 });
-const link = (name: string) => screen.getAllByRole("link", { name: new RegExp(`^${name}`) })[0] as HTMLAnchorElement;
-Then("the link {string} goes to {string}", (_: World, name: string, href: string) => {
-  expect(link(name).getAttribute("href")).toBe(href);
+const link = async (name: string) => {
+  const begins = (said: string) => said.startsWith(name); // "…, opens in a new tab" may follow
+  return (await screen.findAllByRole("link", { name: begins }))[0] as HTMLAnchorElement;
+};
+Then("the link {string} goes to {string}", async (_: World, name: string, href: string) => {
+  expect((await link(name)).getAttribute("href")).toBe(href);
 });
-Then("the link {string} goes to {string} in a new tab", (_: World, name: string, href: string) => {
-  expect([link(name).href, link(name).target, link(name).rel]).toEqual([href, "_blank", "noopener"]);
+Then("the link {string} goes to {string} in a new tab", async (_: World, name: string, href: string) => {
+  const to = await link(name);
+  expect([to.href, to.target, to.rel]).toEqual([href, "_blank", "noopener"]);
 });
 Then("the row of {string} is one link, named by its title and told by its help", (_: World, title: string) => {
   const link = screen.getByRole("link", { name: title });
@@ -160,9 +174,10 @@ Then("the row of {string} is one link, named by its title and told by its help",
 Then("there is a button {string}", (_: World, name: string) => {
   screen.getByRole("button", { name });
 });
-Then("the address is {string}", (_: World, path: string) => {
-  expect(location.pathname).toBe(path);
-});
+// Waits: a page tidies its address just after it is drawn.
+Then("the address is {string}", (_: World, path: string) =>
+  waitFor(() => expect(location.pathname + location.search).toBe(path)),
+);
 Then("the window is titled {string}", (_: World, title: string) => {
   expect(document.title).toBe(title);
 });

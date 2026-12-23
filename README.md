@@ -15,7 +15,7 @@ console what needs a person, the console says where to look and never that all i
 |---|---|
 | `packages/contract/` | What an area says about itself (`Area`, `Action`), and what the console works out from it for one person (`offered`): the sidebar, the search, the landing page and each area's page all come from that one list. |
 | `packages/area-*/` | One package for each area: its name, what can be done there, which roles may, and where. An area imports the contract, `@sustenaut/ui` and React, and never another area or the app; `tests/features/areas.feature` fails when one does. |
-| `app/` | The container in the browser: who is signed in, the frame ([`@sustenaut/ui`](https://github.com/Sustenaut/ui)'s `ConsoleFrame`), the addresses and the pages. |
+| `app/` | The container in the browser: who is signed in, the frame ([`@sustenaut/ui`](https://github.com/Sustenaut/ui)'s `ConsoleFrame`), the addresses and the pages. Dark mode follows the device until the person presses the switch beside the bell; their browser keeps that (`src/theme.ts`). |
 | `server/` | `node:http`, no framework, nothing kept: the built page, `GET /api/me` (who the sign-in proxy signed in, and this instance's sites), `GET /api/operations` (what runs) and `/healthz`. |
 | `k8s/` | The console behind its own oauth2-proxy. |
 | `tests/` | The scenarios (Gherkin, quickpickle on vitest): the console in jsdom against the real server. |

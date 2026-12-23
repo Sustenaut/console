@@ -1,7 +1,7 @@
 // Builds dist/: the server as one file (esbuild, so the image needs no node_modules), and
 // dist/public: the page, its script (every area in it), its style (Tailwind) and the theme's fonts.
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { build } from "esbuild";
 
 rmSync("dist", { recursive: true, force: true });
@@ -25,12 +25,32 @@ await Promise.all([
     define: { "process.env.NODE_ENV": '"production"' },
     outfile: "dist/public/app.js",
   }),
+  build({
+    ...shared,
+    format: "iife",
+    entryPoints: ["app/src/early.ts"],
+    platform: "browser",
+    target: "es2022",
+    minify: true,
+    outfile: "dist/public/early.js",
+  }),
 ]);
 execFileSync(
   "npx",
   ["--no-install", "@tailwindcss/cli", "-i", "app/src/app.css", "-o", "dist/public/app.css", "--minify"],
   { stdio: "inherit" },
 );
+// The theme's dark colours follow the device. The switch (app/src/theme.ts) sets data-theme to have
+// either on any device, so the same colours are written once more under it, from the theme's tokens.
+const tokens = JSON.parse(readFileSync("node_modules/@sustenaut/theme/tokens.json", "utf8"));
+const own = (theme) => {
+  const colours = Object.keys(tokens.dark).map((name) => {
+    const property = name.startsWith("shadow-") ? `--${name}-value` : `--${name}`; // as theme.css names them
+    return `${property}:${tokens[theme][name][0]}`;
+  });
+  return `:root[data-theme="${theme}"]{color-scheme:${theme};${colours.join(";")}}\n`;
+};
+appendFileSync("dist/public/app.css", `\n:root{color-scheme:light dark}\n${own("light")}${own("dark")}`);
 for (const file of ["index.html", "icon.svg"]) cpSync(`app/${file}`, `dist/public/${file}`);
 const fonts = "node_modules/@sustenaut/theme/fonts";
 for (const file of readdirSync(fonts)) cpSync(`${fonts}/${file}`, `dist/public/fonts/${file}`);

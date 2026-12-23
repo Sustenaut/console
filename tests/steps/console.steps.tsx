@@ -12,6 +12,7 @@ type World = {
   headers?: Record<string, string>;
   opened: string[];
   grew: number;
+  device?: EventTarget & { matches: boolean };
   user: ReturnType<typeof userEvent.setup>;
 };
 
@@ -19,6 +20,7 @@ Before(async (world: World) => {
   localStorage.clear();
   history.replaceState(null, "", "/");
   document.title = "";
+  delete document.documentElement.dataset.theme;
   Object.assign(world, { headers: undefined, opened: [], user: userEvent.setup() });
   vi.stubGlobal("scrollTo", () => undefined);
   vi.stubGlobal("open", (href: string, target: string, features: string) => {
@@ -38,6 +40,15 @@ After(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+/** A device for which the media queries that hold `what` match, and that can change its mind. */
+const device = (what: string) => {
+  const query = Object.assign(new EventTarget(), { matches: true });
+  const other = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal("matchMedia", (asked: string) => (asked.includes(what) ? query : other));
+  return query;
+};
+const theSwitch = () => screen.getByRole("switch", { name: "Dark mode" });
 
 const heading = () => screen.findByRole("heading", { level: 1 });
 // Read again at once while something moves, and not again within a scenario otherwise.
@@ -65,8 +76,23 @@ Given("their browser refuses to store anything", () => {
   vi.spyOn(Storage.prototype, "getItem").mockImplementation(refuse);
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(refuse);
 });
+Given("their device is dark", (world: World) => {
+  world.device = device("dark");
+});
+When("their device turns light", (world: World) =>
+  act(() => {
+    world.device!.matches = false;
+    world.device!.dispatchEvent(new Event("change"));
+  }),
+);
+When("they press the dark mode switch", (world: World) => world.user.click(theSwitch()));
+Then(/^dark mode is (on|off), (by their choice|as their device is)$/, (_: World, is: string, why: string) => {
+  const theme = is === "on" ? "dark" : "light";
+  expect(theSwitch().getAttribute("aria-checked")).toBe(String(is === "on"));
+  expect(document.documentElement.dataset.theme).toBe(why === "by their choice" ? theme : undefined);
+});
 Given("they are on a phone", () => {
-  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  device("max-width");
 });
 
 When("they open {string}", async (world: World, path: string) => {
@@ -76,6 +102,9 @@ When("they open {string}", async (world: World, path: string) => {
 });
 When("they load the page again", async () => {
   cleanup();
+  delete document.documentElement.dataset.theme;
+  vi.resetModules();
+  await import("../../app/src/early"); // what the page's head runs
   await open();
 });
 When("they press {string}", (world: World, name: string) => world.user.click(screen.getByRole("button", { name })));

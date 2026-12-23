@@ -8,6 +8,7 @@ import { ask, names, SITES } from "./serving";
 
 // The browser's fetch goes to the real server with the headers the sign-in proxy would add.
 type World = {
+  services?: Record<string, string>;
   headers?: Record<string, string>;
   opened: string[];
   grew: number;
@@ -24,8 +25,11 @@ Before(async (world: World) => {
     expect([target, features]).toEqual(["_blank", "noopener"]);
     world.opened.push(href);
   });
-  vi.stubGlobal("fetch", async (path: string) => {
-    const a = await ask({ path, headers: world.headers, sites: SITES });
+  // The server under test runs in this process too: what it asks a service goes out as it is.
+  const real = globalThis.fetch;
+  vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+    if (path.startsWith("http://127.0.0.1:")) return real(path, init);
+    const a = await ask({ path, headers: world.headers, sites: SITES, services: world.services });
     return new Response(a.body, { status: a.status });
   });
 });
@@ -36,8 +40,10 @@ After(async () => {
 });
 
 const heading = () => screen.findByRole("heading", { level: 1 });
+// Read again at once while something moves, and not again within a scenario otherwise.
+const soon = (moving: boolean) => (moving ? 10 : 60_000);
 const open = async () => {
-  render(<Console areas={areas} />);
+  render(<Console areas={areas} pace={soon} />);
   await heading();
 };
 const sidebar = () => within(screen.getByRole("navigation", { name: "Areas" }));

@@ -1,6 +1,7 @@
 // The console's own pages: the landing page and one page for each area.
-import type { OfferedAction, OfferedArea } from "@console/contract";
+import type { OfferedAction, OfferedArea, Running } from "@console/contract";
 import { ExternalIcon } from "@sustenaut/ui";
+import { RunningWork } from "./work";
 
 const focus = "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent";
 const panel = "rounded-panel border border-rule bg-surface";
@@ -35,7 +36,7 @@ export function ToLookAt({ areas }: { areas: OfferedArea[] }) {
   );
 }
 
-export function Landing({ areas }: { areas: OfferedArea[] }) {
+export function Landing({ areas, running }: { areas: OfferedArea[]; running?: Running }) {
   return (
     <>
       <h1 className="m-0 font-display text-3xl font-extrabold">What do you want to do?</h1>
@@ -47,6 +48,7 @@ export function Landing({ areas }: { areas: OfferedArea[] }) {
           <ToLookAt areas={areas} />
         </section>
       )}
+      <RunningWork running={running} />
       <section
         aria-label="Areas and actions"
         className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-4"
@@ -77,7 +79,7 @@ export function Landing({ areas }: { areas: OfferedArea[] }) {
   );
 }
 
-export function AreaPage({ area }: { area: OfferedArea }) {
+export function AreaPage({ area, running }: { area: OfferedArea; running?: Running }) {
   return (
     <>
       <div className="flex flex-col gap-1.5">
@@ -104,6 +106,7 @@ export function AreaPage({ area }: { area: OfferedArea }) {
           </li>
         ))}
       </ul>
+      <RunningWork running={running} area={area.key} />
     </>
   );
 }

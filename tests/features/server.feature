@@ -54,6 +54,30 @@ Feature: The console's server
       | {"engine": "javascript:alert(1)"}    | engine must be an https address |
       | {"engine": 1}                        | engine must be an https address |
 
+  Scenario Outline: A person's token goes to no address that is not a site's
+    When the server starts with the site "engine" and CONSOLE_SERVICES set to '<services>'
+    Then it stops, saying "<why>"
+
+    Examples:
+      | services                      | why                              |
+      | engine                        | CONSOLE_SERVICES is not JSON     |
+      | {"engine": true}              | must be a list of names          |
+      | ["https://other.example.org"] | is not in CONSOLE_SITES          |
+
+  Scenario: The services that say what runs come from the settings
+    When the server starts with the site "engine" and CONSOLE_SERVICES set to '["engine"]'
+    Then it asks "https://engine.example.org" what runs
+
+  Scenario Outline: What runs is asked with the signed-in person's token, so without one it is not
+    When a request for "/api/operations" comes with
+      | <header> | <value> |
+    Then the answer is 401
+
+    Examples:
+      | header                   | value            |
+      | x-forwarded-email        | dana@example.org |
+      | x-forwarded-access-token | a.b.c            |
+
   Scenario: The port and the sites come from the settings
     When the server starts with CONSOLE_SITES set to '{"engine": "https://engine.example.org/x"}'
     Then it listens on 8080 and knows "engine" as "https://engine.example.org"

@@ -1,5 +1,5 @@
 // The console's HTTP server: node:http, no framework, and nothing kept. It serves the built page
-// and says who is signed in. oauth2-proxy stands in front and does the signing in; only its pods
+// says who is signed in, and asks the services what runs. oauth2-proxy stands in front and does the signing in; only its pods
 // can reach this server (k8s/admin/network-policy.yaml), so X-Forwarded-* is the proxy's word.
 import type { Me } from "@console/contract";
 import { createHash } from "node:crypto";
@@ -7,6 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import type { Config } from "./config";
+import { running } from "./work";
 
 const HEADERS = {
   "content-security-policy":
@@ -37,7 +38,7 @@ function person(req: IncomingMessage): Omit<Me, "sites"> | undefined {
   return { email, permissions: [...new Set(permissions)].sort() };
 }
 
-export function createHandler({ sites, publicDir }: Config) {
+export function createHandler({ sites, services, publicDir }: Config) {
   // Read once at start: a request can then only name a file that was there, never a path.
   const page = readFileSync(join(publicDir, "index.html"));
   const assets = new Map<string, { body: Buffer; etag: string }>(
@@ -74,6 +75,12 @@ export function createHandler({ sites, publicDir }: Config) {
       const who = person(req);
       if (!who) return send(401, "application/json", '{"problem":"not signed in"}\n');
       return send(200, "application/json", JSON.stringify({ ...who, sites } satisfies Me));
+    }
+    if (path === "/api/operations") {
+      const token = String(req.headers["x-forwarded-access-token"] ?? "");
+      if (!person(req) || !token) return send(401, "application/json", '{"problem":"not signed in"}\n');
+      void running(services, token).then((found) => send(200, "application/json", JSON.stringify(found)));
+      return;
     }
     if (path.startsWith("/api/")) return text(404, "not found\n");
     // Every other address is a page of the console: its script draws it, or says there is none.

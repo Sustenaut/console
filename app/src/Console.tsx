@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { navigate, usePath } from "./navigate";
 import { AreaPage, Landing, NotFound, ToLookAt } from "./pages";
 import { useSidebar } from "./sidebar";
+import { useTheme } from "./theme";
+import { useRunning, type Pace } from "./work";
 
 const BRAND = "Sustenaut";
 
@@ -20,6 +22,27 @@ function Mark() {
   );
 }
 
+const MOON = "M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z";
+const SUN =
+  "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4";
+
+function DarkSwitch() {
+  const { dark, toggle } = useTheme();
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={dark}
+      aria-label="Dark mode"
+      title={dark ? "Switch to light" : "Switch to dark"}
+      onClick={toggle}
+      className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-ink hover:bg-sunken focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+    >
+      <LineIcon d={dark ? SUN : MOON} />
+    </button>
+  );
+}
+
 type Answer = { me: Me } | { problem: "signed-out" | "unread" };
 
 async function ask(): Promise<Answer> {
@@ -32,11 +55,11 @@ async function ask(): Promise<Answer> {
   }
 }
 
-export function Console({ areas }: { areas: Area[] }) {
+export function Console({ areas, pace }: { areas: Area[]; pace?: Pace }) {
   const [answer, setAnswer] = useState<Answer>();
   useEffect(() => void ask().then(setAnswer), []);
   if (!answer) return <p className="p-8 text-muted">Opening the console…</p>;
-  if ("me" in answer) return <Signed areas={areas} me={answer.me} />;
+  if ("me" in answer) return <Signed areas={areas} me={answer.me} pace={pace} />;
   return (
     <main className="mx-auto flex max-w-xl flex-col gap-4 p-8" role="alert">
       <h1 className="m-0 font-display text-2xl font-extrabold">
@@ -55,9 +78,10 @@ export function Console({ areas }: { areas: Area[] }) {
   );
 }
 
-function Signed({ areas: all, me }: { areas: Area[]; me: Me }) {
+function Signed({ areas: all, me, pace }: { areas: Area[]; me: Me; pace?: Pace }) {
   const path = usePath();
   const sidebar = useSidebar();
+  const running = useRunning(pace);
   const [open, setOpen] = useState<"search" | "bell" | "account">();
   const opener = (what: typeof open) => (is: boolean) => setOpen((now) => (is ? what : now === what ? undefined : now));
   const areas = offered(all, me);
@@ -95,6 +119,7 @@ function Signed({ areas: all, me }: { areas: Area[]; me: Me }) {
               else window.open(to.href, "_blank", "noopener");
             }}
           />
+          <DarkSwitch />
           <BarPanel
             label="Notifications"
             open={open === "bell"}
@@ -114,7 +139,13 @@ function Signed({ areas: all, me }: { areas: Area[]; me: Me }) {
         </>
       }
     >
-      {path === "/" ? <Landing areas={areas} /> : area ? <AreaPage area={area} /> : <NotFound />}
+      {path === "/" ? (
+        <Landing areas={areas} running={running} />
+      ) : area ? (
+        <AreaPage area={area} running={running} />
+      ) : (
+        <NotFound />
+      )}
     </ConsoleFrame>
   );
 }

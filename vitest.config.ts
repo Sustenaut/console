@@ -9,7 +9,12 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: ["tests/features/*.feature"],
-    setupFiles: ["tests/steps/console.steps.tsx", "tests/steps/server.steps.ts", "tests/steps/areas.steps.ts"],
+    setupFiles: [
+      "tests/steps/console.steps.tsx",
+      "tests/steps/server.steps.ts",
+      "tests/steps/areas.steps.ts",
+      "tests/steps/work.steps.ts",
+    ],
     server: { deps: { inline: ["quickpickle", "@sustenaut/ui"] } },
     coverage: {
       provider: "v8",

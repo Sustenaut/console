@@ -1,5 +1,6 @@
-# The console (../Dockerfile): serves its page and says who oauth2-proxy signed in. It keeps
-# nothing, holds no secret and calls no service, so two run and either may go.
+# The console (../Dockerfile): serves its page, says who oauth2-proxy signed in, and asks the
+# services what runs with that person's own token. It keeps nothing and holds no secret, so two
+# run and either may go.
 apiVersion: v1
 kind: Service
 metadata:
@@ -54,6 +55,10 @@ spec:
                   "estimate": "https://estimate.sustenaut.eu",
                   "plan": "https://plan.sustenaut.eu"
                 }
+            # The sites that answer GET /console/operations. The person's access token goes to
+            # these alone.
+            - name: CONSOLE_SERVICES
+              value: '["convergence"]'
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

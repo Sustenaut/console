@@ -25,13 +25,14 @@ export type Asked = {
   path: string;
   headers?: OutgoingHttpHeaders;
   sites?: Record<string, string>;
+  services?: Record<string, string>;
 };
 
-export async function ask({ method = "GET", path, headers = {}, sites = {} }: Asked): Promise<Answer> {
+export async function ask({ method = "GET", path, headers = {}, sites = {}, services = {} }: Asked): Promise<Answer> {
   const publicDir = mkdtempSync(join(tmpdir(), "console-"));
   mkdirSync(join(publicDir, "fonts"));
   for (const file of ["index.html", "app.js", "notes.txt", "fonts/a.woff2"]) writeFileSync(join(publicDir, file), file);
-  const server = createServer(createHandler({ port: 0, sites, publicDir }));
+  const server = createServer(createHandler({ port: 0, sites, services, publicDir }));
   rmSync(publicDir, { recursive: true }); // read once, at start
   await new Promise<void>((up) => server.listen(0, "127.0.0.1", up));
   try {
@@ -48,4 +49,18 @@ export async function ask({ method = "GET", path, headers = {}, sites = {} }: As
   } finally {
     server.close();
   }
+}
+
+/** A service that says what runs, as the engine does: it answers one person's token alone. */
+export async function service(answer: () => { status: number; body: string }, token: string) {
+  const asked: string[] = [];
+  const server = createServer((req, res) => {
+    asked.push(`${req.method} ${req.url}`);
+    const known = req.headers.authorization === `Bearer ${token}`;
+    const { status, body } = known ? answer() : { status: 401, body: '{"refused":"bad-signature"}' };
+    res.writeHead(status, { "content-type": "application/json", location: "https://elsewhere.example.org/" }).end(body);
+  });
+  await new Promise<void>((up) => server.listen(0, "127.0.0.1", up));
+  const { port } = server.address() as AddressInfo;
+  return { asked, at: `http://127.0.0.1:${port}`, stop: () => server.close() };
 }

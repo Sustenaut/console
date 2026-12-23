@@ -89,6 +89,40 @@ Feature: The console, one place to run the platform from
     And they press "Show only the sidebar's icons"
     Then there is a button "Hide the sidebar"
 
+  Scenario: Dark mode is a press away, and stays
+    Given "dana@example.org" holds the roles "convergence"
+    When they open "/"
+    Then dark mode is off, as their device is
+    When they press the dark mode switch
+    Then dark mode is on, by their choice
+    When they load the page again
+    Then dark mode is on, by their choice
+    When they press the dark mode switch
+    Then dark mode is off, as their device is
+
+  Scenario: Until the person chooses, the console is as their device
+    Given "dana@example.org" holds the roles "convergence"
+    And their device is dark
+    When they open "/"
+    Then dark mode is on, as their device is
+    When their device turns light
+    Then dark mode is off, as their device is
+
+  Scenario: Light on a dark device
+    Given "dana@example.org" holds the roles "convergence"
+    And their device is dark
+    When they open "/"
+    And they press the dark mode switch
+    Then dark mode is off, by their choice
+
+  Scenario: A browser that stores nothing still has dark mode
+    Given "dana@example.org" holds the roles "convergence"
+    And their browser refuses to store anything
+    When they open "/"
+    And they load the page again
+    And they press the dark mode switch
+    Then dark mode is on, by their choice
+
   Scenario: On a phone the sidebar opens over the page and closes once followed
     Given "dana@example.org" holds the roles "convergence"
     And they are on a phone

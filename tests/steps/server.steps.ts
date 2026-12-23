@@ -22,6 +22,19 @@ When(/^a (GET|HEAD|POST) request for "([^"]*)" comes$/, (world: World, method: s
 When("the same request comes again with the answer's etag", (world: World) =>
   send(world, { ...world.asked, headers: { "if-none-match": world.answer.headers.etag } }),
 );
+When(
+  /^the server starts with the site "engine" and CONSOLE_SERVICES set to '(.*)'$/,
+  (world: World, services: string) => {
+    try {
+      world.settings = fromEnv(
+        { CONSOLE_SITES: '{"engine": "https://engine.example.org"}', CONSOLE_SERVICES: services },
+        "public",
+      );
+    } catch (e) {
+      world.refused = (e as Error).message;
+    }
+  },
+);
 When(/^the server starts with CONSOLE_SITES set to '(.*)'$/, (world: World, sites: string) => {
   try {
     world.settings = fromEnv({ CONSOLE_SITES: sites }, "public");
@@ -38,6 +51,9 @@ Then("it says the person is {string} with {string}", (world: World, email: strin
 });
 Then("its {string} holds {string}", (world: World, header: string, text: string) => {
   expect(world.answer.headers[header]).toContain(text);
+});
+Then("it asks {string} what runs", (world: World, at: string) => {
+  expect(world.settings?.services).toEqual({ engine: at });
 });
 Then("it stops, saying {string}", (world: World, why: string) => {
   expect(world.refused).toContain(why);

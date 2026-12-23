@@ -4,6 +4,8 @@ export type Config = {
   port: number;
   /** The addresses of the sites this instance has, by the names the areas use for them. */
   sites: Record<string, string>;
+  /** The sites that say what runs there (GET /console/operations), by the same names. */
+  services: Record<string, string>;
   /** Where the built page, script, style and fonts are. */
   publicDir: string;
 };
@@ -29,6 +31,25 @@ function sitesFrom(text: string | undefined): Record<string, string> {
   );
 }
 
+/** CONSOLE_SERVICES: a JSON list of names from CONSOLE_SITES. The person's token is sent to these
+ *  addresses and to no other, so a name that is not a site stops the server. */
+function servicesFrom(text: string | undefined, sites: Record<string, string>): Record<string, string> {
+  let given: unknown;
+  try {
+    given = JSON.parse(text || "[]");
+  } catch {
+    throw new Error("console: CONSOLE_SERVICES is not JSON");
+  }
+  if (!Array.isArray(given)) throw new Error("console: CONSOLE_SERVICES must be a list of names");
+  return Object.fromEntries(
+    given.map((name) => {
+      if (!Object.hasOwn(sites, name)) throw new Error(`console: CONSOLE_SERVICES: ${name} is not in CONSOLE_SITES`);
+      return [name, sites[name]];
+    }),
+  );
+}
+
 export function fromEnv(env: NodeJS.ProcessEnv, publicDir: string): Config {
-  return { port: Number(env.PORT ?? 8080), sites: sitesFrom(env.CONSOLE_SITES), publicDir };
+  const sites = sitesFrom(env.CONSOLE_SITES);
+  return { port: Number(env.PORT ?? 8080), sites, services: servicesFrom(env.CONSOLE_SERVICES, sites), publicDir };
 }

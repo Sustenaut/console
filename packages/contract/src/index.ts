@@ -41,6 +41,33 @@ export type Area = {
 /** Who is signed in, and the instance's addresses: what GET /api/me answers. */
 export type Me = { email: string; permissions: string[]; sites: Record<string, string> };
 
+/** A piece of work at a service: what it is, how far it is, and where to act on it. Times are ISO
+ *  8601, and "" where the service gave none. */
+export type Work = {
+  /** Stays the same from one read to the next. */
+  id: string;
+  title: string;
+  /** The key of the area it belongs to. */
+  area: string;
+  state: "asked" | "waiting" | "running" | "done" | "failed" | "stopped";
+  /** Where it is now, in words. */
+  step: string;
+  steps: { name: string; state: Work["state"]; at: string; said: string }[];
+  by: string;
+  reason: string;
+  since: string;
+  expectedEnd: string;
+  endedAt: string;
+  why: string;
+  /** It failed, and can be tried again there. */
+  again: boolean;
+  href: string;
+};
+
+/** What GET /api/operations answers. `unread` names the services that did not answer: with one
+ *  there, an empty list never means that nothing runs. */
+export type Running = { work: Work[]; unread: string[] };
+
 export type OfferedAction = Omit<Action, "at"> & {
   href: string;
   /** Why this person may not use it: shown beside it, and it goes nowhere. */

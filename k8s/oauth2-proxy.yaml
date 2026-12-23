@@ -6,8 +6,9 @@
 # the service that does the work checks the role itself.
 #
 # What the console needs of it: X-Forwarded-Email and X-Forwarded-Groups (the person's roles, from
-# the access claim). The person's token stays in the proxy's encrypted cookie: nothing is passed on
-# until a service checks it itself.
+# the access claim), and X-Forwarded-Access-Token (their token, five minutes long), which the
+# console's server sends on to the services that check it themselves (CONSOLE_SERVICES). It never
+# reaches the browser: the cookie that holds it is encrypted.
 #
 # Open without sign-in: /healthz alone.
 apiVersion: v1
@@ -61,6 +62,7 @@ spec:
             - --trusted-proxy-ip=10.42.0.0/16
             - --email-domain=*
             - --oidc-groups-claim=access
+            - --pass-access-token=true
             # A request from the page's script gets a 401, not the sign-in page.
             - --api-route=^/api/
             - --cookie-refresh=4m

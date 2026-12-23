@@ -82,6 +82,13 @@ Given(/^the engine answers (\d+) with '(.*)'$/, (world: World, status: number, b
   vi.spyOn(console, "error").mockImplementation(() => undefined); // the server's log says why
   return serve(world, Number(status), () => body);
 });
+Given("the engine answers with more than a million bytes", (world: World) => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  // Sound but for its length, so that only the length can be what is wrong.
+  return serve(world, 200, () =>
+    JSON.stringify({ format: "operations/1", operations: [], more: "x".repeat(1_000_001) }),
+  );
+});
 Given("the engine does not know the person's token", async (world: World) => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   await works(world);

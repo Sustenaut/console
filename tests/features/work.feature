@@ -75,6 +75,11 @@ Feature: What runs, wherever it was started
       | 200    | {"format": "operations/1", "operations": [{"id": "x"}]}                                          |
       | 200    | {"format": "operations/1", "operations": [{"id": "x", "title": "y", "state": "odd", "steps": []}]} |
 
+  Scenario: A service that answers without end is named too
+    Given the engine answers with more than a million bytes
+    When they open "/"
+    Then the work says "What runs could not be read from convergence"
+
   Scenario: A token the service refuses is said too
     Given the engine does not know the person's token
     When they open "/"

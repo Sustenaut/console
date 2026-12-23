@@ -4,6 +4,7 @@ import type { Running, Work } from "@console/contract";
 
 const STATES = new Set<unknown>(["asked", "waiting", "running", "done", "failed", "stopped"]);
 const TIMEOUT = 4000;
+const MOST = 1_000_000; // bytes: far more than any service has to say
 
 type Said = Record<string, unknown>;
 const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -42,6 +43,18 @@ function read(o: Said, from: string): Work {
   };
 }
 
+/** The answer's JSON, given up on once it is longer than a sound one could be. */
+async function json(answer: Response): Promise<Said> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of answer.body as unknown as AsyncIterable<Uint8Array>) {
+    size += chunk.length;
+    if (size > MOST) throw new Error(`answered more than ${MOST} bytes`);
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8")) as Said;
+}
+
 async function ask(from: string, token: string): Promise<Work[]> {
   const answer = await fetch(`${from}/console/operations`, {
     headers: { accept: "application/json", authorization: `Bearer ${token}` },
@@ -50,7 +63,7 @@ async function ask(from: string, token: string): Promise<Work[]> {
   });
   if (answer.status === 403) return []; // the service knows the person, and shows them nothing
   if (!answer.ok) throw new Error(`answered ${answer.status}`);
-  const body = (await answer.json()) as Said;
+  const body = await json(answer);
   if (body.format !== "operations/1") throw new Error("not operations/1");
   return (body.operations as Said[]).map((o) => read(o, from));
 }

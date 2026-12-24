@@ -17,8 +17,6 @@ export type Action = {
   help: string;
   /** Other words a person may look for, e.g. "tunnel". */
   words?: string[];
-  /** The button's word: "Open", "Look". */
-  verb: string;
   /** Any one of these permissions is enough; none listed means every team member. This only
    *  decides what is shown: the service that does the work checks the permission itself. */
   permissions: string[];

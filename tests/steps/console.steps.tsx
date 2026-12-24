@@ -150,6 +150,13 @@ Then("the link {string} goes to {string}", (_: World, name: string, href: string
 Then("the link {string} goes to {string} in a new tab", (_: World, name: string, href: string) => {
   expect([link(name).href, link(name).target, link(name).rel]).toEqual([href, "_blank", "noopener"]);
 });
+Then("the row of {string} is one link, named by its title and told by its help", (_: World, title: string) => {
+  const link = screen.getByRole("link", { name: title });
+  const row = link.closest("li")!;
+  expect(link.textContent).toBe(row.textContent);
+  const help = document.getElementById(link.getAttribute("aria-describedby")!)!;
+  expect(link.textContent).toBe(title + help.textContent);
+});
 Then("there is a button {string}", (_: World, name: string) => {
   screen.getByRole("button", { name });
 });

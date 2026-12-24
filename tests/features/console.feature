@@ -89,6 +89,11 @@ Feature: The console, one place to run the platform from
     And they press "Show only the sidebar's icons"
     Then there is a button "Hide the sidebar"
 
+  Scenario: An action's whole row is its link
+    Given "dana@example.org" holds the roles "convergence"
+    When they open "/maintenance"
+    Then the row of "Open an admin window" is one link, named by its title and told by its help
+
   Scenario: Dark mode is a press away, and stays
     Given "dana@example.org" holds the roles "convergence"
     When they open "/"

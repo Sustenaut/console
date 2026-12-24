@@ -1,6 +1,6 @@
-// The console's HTTP server: node:http, no framework, and nothing kept. It serves the built page
-// says who is signed in, and asks the services what runs. oauth2-proxy stands in front and does the signing in; only its pods
-// can reach this server (k8s/admin/network-policy.yaml), so X-Forwarded-* is the proxy's word.
+// The console's HTTP server: node:http, no framework, and nothing kept. It serves the built page,
+// says who is signed in, and asks the services what runs. oauth2-proxy stands in front and does the
+// signing in; only its pods can reach this server (k8s/admin/network-policy.yaml), so X-Forwarded-* is the proxy's word.
 import type { Me } from "@console/contract";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";

@@ -11,7 +11,6 @@ export const releases: Area = {
       title: "See each package's release",
       help: "The version each package is on, and what has merged since.",
       words: ["package", "version", "board"],
-      verb: "Look",
       permissions: ["release"],
       at: { site: "release", path: "/" },
     },

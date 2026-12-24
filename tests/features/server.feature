@@ -101,6 +101,10 @@ Feature: The console's server
       | method | path                              | origin                      | type             | status |
       | GET    | /api/access/../operations         | https://console.example.org | application/json | 404    |
       | GET    | /api/access/%2e%2e/operations     | https://console.example.org | application/json | 404    |
+      | GET    | /api/access/..%2Foperations       | https://console.example.org | application/json | 404    |
+      | GET    | /api/access/..%5Coperations       | https://console.example.org | application/json | 404    |
+      | GET    | /api/access//operations           | https://console.example.org | application/json | 404    |
+      | GET    | /api/access/%zz                   | https://console.example.org | application/json | 404    |
       | GET    | /api/access.else                  | https://console.example.org | application/json | 404    |
       | GET    | /api/accesses                     | https://console.example.org | application/json | 404    |
       | GET    | /api/maintenance                  | https://console.example.org | application/json | 404    |

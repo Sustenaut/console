@@ -71,7 +71,8 @@ export async function service(answer: Answers, token: string) {
   const server = createServer(async (req, res) => {
     let said = "";
     for await (const part of req) said += part;
-    const what = `${req.method} ${req.url}`;
+    const [path, query] = req.url!.split(/(?=\?)/);
+    const what = `${req.method} ${decodeURIComponent(path)}${query ?? ""}`; // a path is read decoded, as there
     asked.push(said ? `${what} ${said}` : what);
     const known = req.headers.authorization === `Bearer ${token}`;
     const { status, body } = known ? answer(what, said) : { status: 401, body: '{"refused":"bad-signature"}' };

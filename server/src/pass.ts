@@ -35,12 +35,28 @@ async function asked(req: IncomingMessage): Promise<string | undefined> {
   return size > MOST_ASKED ? undefined : Buffer.concat(chunks).toString("utf8");
 }
 
+/** The address below `base` that `rest` (a path and query) names, or undefined when it names none.
+ *  Written anew, name by name: "..", also when encoded, would lead out of the area, and the token
+ *  goes nowhere else. */
+function below(base: string, rest: string): string | undefined {
+  const [path, query] = rest.split(/\?(.*)/s, 2);
+  const [before, ...names] = path.split("/");
+  if (before) return undefined; // another word than the area's key
+  let read: string[];
+  try {
+    read = names.map(decodeURIComponent);
+  } catch {
+    return undefined;
+  }
+  if (read.some((name) => /^\.{0,2}$|[/\\]/.test(name))) return undefined;
+  const asked = new URLSearchParams(query).toString();
+  return [base, ...read.map(encodeURIComponent)].join("/") + (asked && `?${asked}`);
+}
+
 /** The answer of the service whose paths begin at `base` to `rest`, the path and query below it. */
 export async function pass(req: IncomingMessage, base: string, rest: string, token: string): Promise<Passed> {
-  const to = new URL(base + rest);
-  const begins = new URL(base).pathname;
-  // Read as the URL it becomes: "/../" leads out of the area, and the token goes nowhere else.
-  if (to.pathname !== begins && !to.pathname.startsWith(`${begins}/`)) return refused(404, "There is no such page");
+  const to = below(base, rest);
+  if (!to) return refused(404, "There is no such page");
   const headers: Record<string, string> = { accept: "application/json", authorization: `Bearer ${token}` };
   let body: string | undefined;
   if (req.method === "POST") {
@@ -52,12 +68,12 @@ export async function pass(req: IncomingMessage, base: string, rest: string, tok
   } else if (req.method !== "GET") return refused(405, "Only GET and POST are taken");
   try {
     const signal = AbortSignal.timeout(TIMEOUT);
-    const answer = await fetch(to.href, { method: req.method, headers, body, redirect: "error", signal });
+    const answer = await fetch(to, { method: req.method, headers, body, redirect: "error", signal });
     const text = await whole(answer);
     JSON.parse(text); // only JSON goes on to the page
     return { status: answer.status, body: text };
   } catch (e) {
-    console.error(`console: ${req.method} ${begins}: no sound answer (${(e as Error).message})`);
+    console.error(`console: ${req.method} ${new URL(base).pathname}: no sound answer (${(e as Error).message})`);
     const started = body === undefined ? "" : " What you asked for may have started: load the page again to see.";
     return refused(502, `The service did not answer as it should.${started}`);
   }

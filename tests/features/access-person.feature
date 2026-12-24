@@ -72,7 +72,7 @@ Feature: A person's access page
 
   Scenario: While auth is frozen, Save waits and the Danger zone offers nothing
     Given the engine knows them as a controller
-    And auth is frozen until "2026-12-21T13:45:00Z"
+    And auth is frozen until 13:45 today
     When they open "/access/bob[at]example[dot]org"
     Then the page says "auth is being updated: access changes are paused until 13:45 (your time)."
     And the button "Save" is disabled, saying "auth is being updated: access changes are paused until 13:45 (your time)."

@@ -1,7 +1,7 @@
 // What runs, or lately ended, drawn from what the services say: on the landing page, and on the
 // page of its area beside the button that started it.
 import type { Running, Work } from "@console/contract";
-import { ExternalIcon, OperationStatus } from "@sustenaut/ui";
+import { OutLink, OperationStatus } from "@sustenaut/ui";
 import { useEffect, useState } from "react";
 
 const DAY = 24 * 3600 * 1000;
@@ -83,14 +83,9 @@ export function RunningWork({ running, area }: { running?: Running; area?: strin
             href: undefined,
             detail: about(w),
             action: (
-              <a
-                href={w.href}
-                target="_blank"
-                rel="noopener"
-                className="inline-flex min-h-control items-center gap-1 font-semibold text-link"
-              >
-                {w.again ? "Try again" : "Details"} <ExternalIcon />
-              </a>
+              <OutLink href={w.href} variant="action" className="min-h-control">
+                {w.again ? "Try again" : "Details"}
+              </OutLink>
             ),
           }}
         />

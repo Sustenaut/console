@@ -1,6 +1,6 @@
 // The container: who is signed in, the frame, and the page the address names.
 import { offered, type Area, type Me } from "@console/contract";
-import { AccountMenu, ActionSearch, BarPanel, ConsoleFrame, LineIcon } from "@sustenaut/ui";
+import { AccountMenu, ActionSearch, BarPanel, ConsoleFrame, DarkModeSwitch, LineIcon } from "@sustenaut/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apps } from "./apps";
 import { navigate, setQuery, useAddress } from "./navigate";
@@ -21,27 +21,6 @@ function Mark() {
       <path d="M50 50 C50 33 60 22 76 20 C76 38 66 50 50 50 Z" fill="#1F6B35" />
       <path d="M26 82 H74" stroke="#3A2A1E" strokeWidth="7" strokeLinecap="round" />
     </svg>
-  );
-}
-
-const MOON = "M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z";
-const SUN =
-  "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4";
-
-function DarkSwitch() {
-  const { dark, toggle } = useTheme();
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={dark}
-      aria-label="Dark mode"
-      title={dark ? "Switch to light" : "Switch to dark"}
-      onClick={toggle}
-      className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-ink hover:bg-sunken focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
-    >
-      <LineIcon d={dark ? SUN : MOON} />
-    </button>
   );
 }
 
@@ -83,6 +62,7 @@ export function Console({ areas, pace }: { areas: Area[]; pace?: Pace }) {
 function Signed({ areas: all, me, pace }: { areas: Area[]; me: Me; pace?: Pace }) {
   const { path, query } = useAddress();
   const sidebar = useSidebar();
+  const { dark, toggle } = useTheme();
   const running = useRunning(pace);
   const [open, setOpen] = useState<"search" | "bell" | "account">();
   const opener = (what: typeof open) => (is: boolean) => setOpen((now) => (is ? what : now === what ? undefined : now));
@@ -132,7 +112,7 @@ function Signed({ areas: all, me, pace }: { areas: Area[]; me: Me; pace?: Pace }
               else window.open(to.href, "_blank", "noopener");
             }}
           />
-          <DarkSwitch />
+          <DarkModeSwitch dark={dark} onToggle={toggle} />
           <BarPanel
             label="Notifications"
             open={open === "bell"}

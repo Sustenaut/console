@@ -184,7 +184,10 @@ Given("the engine then reports the change {string}, then {string}", (world: Worl
   world.states = [change(a, false), change(b, true, { said: b === "applied" ? "Applied by its Fulfil." : "" })];
 });
 
-Given("auth is frozen until {string}", (world: World, until: string) => {
+Given(/^auth is frozen until (\d+):(\d+) today$/, (world: World, hour: string, minute: string) => {
+  const end = new Date();
+  end.setHours(Number(hour), Number(minute), 0, 0);
+  const until = end.toISOString();
   const frozen = {
     what: "auth",
     until,
@@ -367,8 +370,8 @@ Then("the help for {string} says {string}", async (_w: World, field: string, tex
 
 Then("the button {string} is disabled, saying {string}", async (_w: World, name: string, why: string) => {
   const button = await screen.findByRole("button", { name });
-  expect(button).toHaveProperty("disabled", true);
-  expect(button.closest("[title]")?.getAttribute("title")).toBe(why);
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent).toBe(why);
 });
 
 Then("there is no button {string}", (_w: World, name: string) => {

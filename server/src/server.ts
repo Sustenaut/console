@@ -1,12 +1,14 @@
 // The console's HTTP server: node:http, no framework, and nothing kept. It serves the built page,
-// says who is signed in, and asks the services what runs. oauth2-proxy stands in front and does the
+// says who is signed in, asks the services what runs, and passes on what an area's own pages ask of
+// their service (pass.ts). oauth2-proxy stands in front and does the
 // signing in; only its pods can reach this server (k8s/admin/network-policy.yaml), so X-Forwarded-* is the proxy's word.
-import type { Me } from "@console/contract";
+import type { Area, Me } from "@console/contract";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import type { Config } from "./config";
+import { pass, routes } from "./pass";
 import { running } from "./work";
 
 const HEADERS = {
@@ -38,7 +40,8 @@ function person(req: IncomingMessage): Omit<Me, "sites"> | undefined {
   return { email, permissions: [...new Set(permissions)].sort() };
 }
 
-export function createHandler({ sites, services, publicDir }: Config) {
+export function createHandler({ sites, services, publicDir }: Config, areas: Area[]) {
+  const passed = routes(areas, services);
   // Read once at start: a request can then only name a file that was there, never a path.
   const page = readFileSync(join(publicDir, "index.html"));
   const assets = new Map<string, { body: Buffer; etag: string }>(
@@ -60,8 +63,21 @@ export function createHandler({ sites, services, publicDir }: Config) {
     const text = (status: number, body: string, more?: Record<string, string>) =>
       send(status, "text/plain; charset=utf-8", body, more);
 
-    if (req.method !== "GET" && req.method !== "HEAD") return text(405, "method not allowed\n", { allow: "GET, HEAD" });
+    const json = (status: number, body: string) => send(status, "application/json", body);
+    const token = person(req) ? String(req.headers["x-forwarded-access-token"] ?? "") : "";
+
     const path = (req.url ?? "/").split("?", 1)[0];
+    const key = /^\/api\/([a-z-]+)/.exec(path)?.[1] ?? "";
+    const base = passed.get(key);
+    if (base) {
+      if (!token) return json(401, '{"problem":"not signed in"}\n');
+      pass(req, base, req.url!.slice(`/api/${key}`.length), token).then(
+        (a) => json(a.status, a.body),
+        () => res.destroy(), // the browser went away before it had said what it asks
+      );
+      return;
+    }
+    if (req.method !== "GET" && req.method !== "HEAD") return text(405, "method not allowed\n", { allow: "GET, HEAD" });
     if (path === "/healthz") return text(200, "ok\n");
     if (path.startsWith("/assets/")) {
       const asset = assets.get(path);
@@ -73,13 +89,12 @@ export function createHandler({ sites, services, publicDir }: Config) {
     }
     if (path === "/api/me") {
       const who = person(req);
-      if (!who) return send(401, "application/json", '{"problem":"not signed in"}\n');
-      return send(200, "application/json", JSON.stringify({ ...who, sites } satisfies Me));
+      if (!who) return json(401, '{"problem":"not signed in"}\n');
+      return json(200, JSON.stringify({ ...who, sites } satisfies Me));
     }
     if (path === "/api/operations") {
-      const token = String(req.headers["x-forwarded-access-token"] ?? "");
-      if (!person(req) || !token) return send(401, "application/json", '{"problem":"not signed in"}\n');
-      void running(services, token).then((found) => send(200, "application/json", JSON.stringify(found)));
+      if (!token) return json(401, '{"problem":"not signed in"}\n');
+      void running(services, token).then((found) => json(200, JSON.stringify(found)));
       return;
     }
     if (path.startsWith("/api/")) return text(404, "not found\n");

@@ -1,9 +1,11 @@
 // The container: who is signed in, the frame, and the page the address names.
 import { offered, type Area, type Me } from "@console/contract";
 import { AccountMenu, ActionSearch, BarPanel, ConsoleFrame, LineIcon } from "@sustenaut/ui";
-import { useEffect, useRef, useState } from "react";
-import { navigate, usePath } from "./navigate";
-import { AreaPage, Landing, NotFound, ToLookAt } from "./pages";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { apps } from "./apps";
+import { navigate, setQuery, useAddress } from "./navigate";
+import { AppPage, AreaPage, Landing, NotFound, ToLookAt } from "./pages";
+import { serviceOf } from "./service";
 import { useSidebar } from "./sidebar";
 import { useTheme } from "./theme";
 import { useRunning, type Pace } from "./work";
@@ -67,9 +69,9 @@ export function Console({ areas, pace }: { areas: Area[]; pace?: Pace }) {
       </h1>
       <p className="m-0">
         {answer.problem === "signed-out" ? (
-          <a href={`/oauth2/start?rd=${encodeURIComponent(location.pathname)}`}>Sign in again</a>
+          <a href={`/oauth2/start?rd=${encodeURIComponent(location.pathname + location.search)}`}>Sign in again</a>
         ) : (
-          <a href={location.pathname} target="_self">
+          <a href={location.pathname + location.search} target="_self">
             Try again
           </a>
         )}
@@ -79,14 +81,25 @@ export function Console({ areas, pace }: { areas: Area[]; pace?: Pace }) {
 }
 
 function Signed({ areas: all, me, pace }: { areas: Area[]; me: Me; pace?: Pace }) {
-  const path = usePath();
+  const { path, query } = useAddress();
   const sidebar = useSidebar();
   const running = useRunning(pace);
   const [open, setOpen] = useState<"search" | "bell" | "account">();
   const opener = (what: typeof open) => (is: boolean) => setOpen((now) => (is ? what : now === what ? undefined : now));
   const areas = offered(all, me);
-  const area = areas.find((a) => a.href === path);
-  const title = path === "/" ? "Home" : (area?.label ?? "No such page");
+  // An area with its own pages has every address below it too, and says what each adds to the breadcrumbs.
+  const area = areas.find((a) => a.href === path || (apps[a.key] && path.startsWith(`${a.href}/`)));
+  const app = area && apps[area.key];
+  const below = area ? path.slice(area.href.length + 1) : "";
+  const inner = app?.crumbs(below) ?? [];
+  const crumbs = [
+    { label: "Home", href: "/" },
+    ...(area ? [{ label: area.label, href: area.href }] : path === "/" ? [] : [{ label: "No such page" }]),
+    ...inner,
+  ];
+  const title = crumbs.at(-1)!.label;
+  const site = me.sites[area?.service ?? ""];
+  const service = useMemo(() => serviceOf(area?.key ?? "", site), [area?.key, site]);
 
   const first = useRef(true);
   useEffect(() => {
@@ -103,8 +116,8 @@ function Signed({ areas: all, me, pace }: { areas: Area[]; me: Me; pace?: Pace }
   return (
     <ConsoleFrame
       brand={{ href: "/", label: `${BRAND}, to the landing page`, mark: <Mark /> }}
-      crumbs={path === "/" ? [{ label: title }] : [{ label: "Home", href: "/" }, { label: title }]}
-      areas={areas.map(({ key, label, href, icon }) => ({ key, label, href, icon, current: href === path }))}
+      crumbs={crumbs}
+      areas={areas.map(({ key, label, href, icon }) => ({ key, label, href, icon, current: href === area?.href }))}
       sidebar={sidebar.mode}
       onSidebar={sidebar.set}
       tools={
@@ -115,7 +128,7 @@ function Signed({ areas: all, me, pace }: { areas: Area[]; me: Me; pace?: Pace }
             onOpen={opener("search")}
             onGo={(a) => {
               const to = new URL(a.href, location.href);
-              if (to.origin === location.origin) navigate(to.pathname);
+              if (to.origin === location.origin) navigate(to.pathname + to.search);
               else window.open(to.href, "_blank", "noopener");
             }}
           />
@@ -141,6 +154,17 @@ function Signed({ areas: all, me, pace }: { areas: Area[]; me: Me; pace?: Pace }
     >
       {path === "/" ? (
         <Landing areas={areas} running={running} />
+      ) : area && app ? (
+        <AppPage title={title} about={below ? undefined : area.about}>
+          <app.Page
+            key={path}
+            path={below}
+            query={query}
+            onQuery={setQuery}
+            service={service}
+            every={pace?.(true) ?? 3000}
+          />
+        </AppPage>
       ) : area ? (
         <AreaPage area={area} running={running} />
       ) : (

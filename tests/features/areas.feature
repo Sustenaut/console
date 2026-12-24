@@ -10,6 +10,7 @@ Feature: Area packages, each on its own
     Given an area "api" with the action "other.look"
     And an area "health" with the action "health.look", watching "health.gone"
     And an area "health" with the action "health.look"
+    And an area "team" with the action "team.look" in the console
     When the areas are checked
     Then the problems are
       | "api" can't be an area's key: it is its address        |
@@ -17,12 +18,23 @@ Feature: Area packages, each on its own
       | "health" watches "health.gone", which is no action of its own |
       | Two areas have the key "health"                        |
       | Two actions have the id "health.look"                  |
+      | The action "team.look" is on no site, so it must be on a page of its own area, which needs a service |
 
   Scenario: An instance without a site has none of its actions
     Given the instance has the sites "engine"
     When a person holding "" looks for an action on "engine"
     Then they are offered "odd.open"
     When a person holding "" looks for an action on "notes"
+    Then they are offered ""
+
+  Scenario: An area drawn in the console goes with the site that does its work
+    Given the instance has the sites "convergence"
+    When a person looks for the area "access"
+    Then its actions are inside the console
+
+  Scenario: Without that site the area is not there
+    Given the instance has the sites "engine"
+    When a person looks for the area "access"
     Then they are offered ""
 
   Scenario: A site named like an object's own property is no site
@@ -38,5 +50,5 @@ Feature: Area packages, each on its own
   Scenario: An area reaches the contract and nothing else of the console
     When the packages' imports are read
     Then every area package imports only "@console/contract, @sustenaut/ui, react"
-    And the contract package imports only "@sustenaut/ui"
+    And the contract package imports only "@sustenaut/ui, react"
     And every area package is in the console

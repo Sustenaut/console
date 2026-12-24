@@ -1,12 +1,16 @@
 // What an area package tells the console about itself, and what the console works out from it for
 // one person: the sidebar, the action search, the landing page's cards and each area's page all
 // come from this one list, so none of them can disagree. Plain data and functions: no React, no
-// network, no knowledge of any one area.
+// network, no knowledge of any one area. An area whose pages are the console's own also has an app
+// (app.ts).
 import type { AreaIconName } from "@sustenaut/ui";
 
-/** A page on one of today's sites. `site` is a name the instance gives an address
+export * from "./app";
+
+/** Where an action is done: a page on one of today's sites, or, with no `site`, a page of the
+ *  console, e.g. "/access?tab=team". `site` is a name the instance gives an address
  *  (CONSOLE_SITES), so no package holds one. */
-export type SitePage = { site: string; path: string };
+export type ActionPage = { site?: string; path: string };
 
 export type Action = {
   /** Unique in the console and never reused: `<area>.<what>`, e.g. "maintenance.window". */
@@ -21,7 +25,7 @@ export type Action = {
    *  decides what is shown: the service that does the work checks the permission itself. */
   permissions: string[];
   /** Where it is done. */
-  at: SitePage;
+  at: ActionPage;
 };
 
 export type Area = {
@@ -31,6 +35,9 @@ export type Area = {
   /** What is found there, in one sentence. */
   about: string;
   icon: AreaIconName;
+  /** For an area whose pages are the console's own: the site that keeps its data and does its work.
+   *  The console's server passes what they ask at /api/<key> on to that site's /console/<key>. */
+  service?: string;
   actions: Action[];
   /** Things there can need a person: what they are, and the action that shows them. */
   watch?: { what: string; action: string };
@@ -68,6 +75,8 @@ export type Running = { work: Work[]; unread: string[] };
 
 export type OfferedAction = Omit<Action, "at"> & {
   href: string;
+  /** It is done in the console itself, so following it opens no other site. */
+  inside: boolean;
   /** Why this person may not use it: shown beside it, and it goes nowhere. */
   blocked?: string;
 };
@@ -81,19 +90,21 @@ export type OfferedArea = Omit<Area, "actions" | "watch"> & {
 const list = (names: string[]) =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
 
-function offer({ at, ...action }: Action, me: Me): OfferedAction[] {
-  const site = Object.hasOwn(me.sites, at.site) ? me.sites[at.site] : undefined;
+function offer({ at, ...action }: Action, service: string | undefined, me: Me): OfferedAction[] {
+  const name = at.site ?? service ?? "";
+  const site = Object.hasOwn(me.sites, name) ? me.sites[name] : undefined;
   if (site === undefined) return []; // this instance has no such site
   const may = action.permissions.length === 0 || action.permissions.some((p) => me.permissions.includes(p));
-  const href = new URL(at.path, site).href;
-  return [{ ...action, href, ...(may ? {} : { blocked: `Needs the role ${list(action.permissions)}` }) }];
+  const inside = at.site === undefined;
+  const href = inside ? at.path : new URL(at.path, site).href;
+  return [{ ...action, href, inside, ...(may ? {} : { blocked: `Needs the role ${list(action.permissions)}` }) }];
 }
 
 /** The areas this person has something to do in, in the order given. An action whose site this
  *  instance does not have is left out; one they may not use stays, and says what it needs. */
 export function offered(areas: Area[], me: Me): OfferedArea[] {
   return areas.flatMap(({ watch, ...area }) => {
-    const actions = area.actions.flatMap((a) => offer(a, me));
+    const actions = area.actions.flatMap((a) => offer(a, area.service, me));
     if (!actions.some((a) => !a.blocked)) return [];
     const shows = actions.find((a) => a.id === watch?.action && !a.blocked);
     return [{ ...area, href: `/${area.key}`, actions, ...(watch && shows && { watch: { ...watch, action: shows } }) }];
@@ -113,6 +124,10 @@ export function problems(areas: Area[]): string[] {
       if (!action.id.startsWith(`${area.key}.`)) out.push(`The action "${action.id}" must start with "${area.key}."`);
       if (seen.has(action.id)) out.push(`Two actions have the id "${action.id}"`);
       seen.add(action.id);
+      if (action.at.site === undefined && !(area.service && new RegExp(`^/${area.key}(?![^/?])`).test(action.at.path)))
+        out.push(
+          `The action "${action.id}" is on no site, so it must be on a page of its own area, which needs a service`,
+        );
     }
     if (area.watch && !area.actions.some((a) => a.id === area.watch!.action))
       out.push(`"${area.key}" watches "${area.watch.action}", which is no action of its own`);

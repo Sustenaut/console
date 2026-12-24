@@ -81,3 +81,63 @@ Feature: The console's server
   Scenario: The port and the sites come from the settings
     When the server starts with CONSOLE_SITES set to '{"engine": "https://engine.example.org/x"}'
     Then it listens on 8080 and knows "engine" as "https://engine.example.org"
+
+  Scenario: What an area's page asks goes on to its own service, as the signed-in person
+    Given a service that answers the signed-in person
+    When the console's page asks GET "/api/access/people?name=bo"
+    Then the answer is 200
+    And the service was asked "GET /console/access/people?name=bo"
+    When the console's page asks POST "/api/access/changes" with '{"kind":"set"}'
+    Then the answer is 200
+    And the service was asked 'POST /console/access/changes {"kind":"set"}'
+
+  Scenario Outline: What does not go on to a service
+    Given a service that answers the signed-in person
+    When a <method> of "<path>" comes from "<origin>" as "<type>"
+    Then the answer is <status>
+    And the service was asked nothing
+
+    Examples:
+      | method | path                              | origin                      | type             | status |
+      | GET    | /api/access/../operations         | https://console.example.org | application/json | 404    |
+      | GET    | /api/access/%2e%2e/operations     | https://console.example.org | application/json | 404    |
+      | GET    | /api/access/..%2Foperations       | https://console.example.org | application/json | 404    |
+      | GET    | /api/access/..%5Coperations       | https://console.example.org | application/json | 404    |
+      | GET    | /api/access//operations           | https://console.example.org | application/json | 404    |
+      | GET    | /api/access/%zz                   | https://console.example.org | application/json | 404    |
+      | GET    | /api/access.else                  | https://console.example.org | application/json | 404    |
+      | GET    | /api/accesses                     | https://console.example.org | application/json | 404    |
+      | GET    | /api/maintenance                  | https://console.example.org | application/json | 404    |
+      | POST   | /api/access/changes               | https://other.example.org   | application/json | 403    |
+      | POST   | /api/access/changes               | null                        | application/json | 403    |
+      | POST   | /api/access/changes               |                             | application/json | 403    |
+      | POST   | /api/access/changes               | https://console.example.org | text/plain       | 415    |
+      | DELETE | /api/access/changes               | https://console.example.org | application/json | 405    |
+
+  Scenario: A change of more than 16 KB is not taken
+    Given a service that answers the signed-in person
+    When the console's page asks POST "/api/access/changes" with 16385 bytes
+    Then the answer is 413
+    And the service was asked nothing
+
+  Scenario: Without the person's token nothing is asked
+    Given a service that answers the signed-in person
+    When a request for "/api/access" comes to it with no token
+    Then the answer is 401
+    And the service was asked nothing
+
+  Scenario Outline: An answer that is not sound does not reach the page
+    Given a service that answers <status> with '<body>'
+    When the console's page asks GET "/api/access"
+    Then the answer is <given>
+
+    Examples:
+      | status | body                 | given |
+      | 409    | {"refused": "busy"}  | 409   |
+      | 200    | <p>sign in</p>       | 502   |
+      | 302    | {}                   | 502   |
+
+  Scenario: A browser that goes away in the middle of asking leaves the server up
+    Given a service that answers the signed-in person
+    When a browser starts a change and goes away
+    Then the server still answers

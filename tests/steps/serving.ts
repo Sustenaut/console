@@ -4,6 +4,7 @@ import { createServer, request, type IncomingHttpHeaders, type OutgoingHttpHeade
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { areas } from "../../app/src/areas";
 import { createHandler } from "../../server/src/server";
 
 export const SITES = {
@@ -11,6 +12,7 @@ export const SITES = {
   release: "https://releases.example.org",
   observability: "https://signals.example.org",
   notebooks: "https://notebooks.example.org",
+  estimate: "https://estimate.example.org",
 };
 
 export const names = (list: string) =>
@@ -24,40 +26,56 @@ export type Asked = {
   method?: string;
   path: string;
   headers?: OutgoingHttpHeaders;
+  body?: string;
   sites?: Record<string, string>;
   services?: Record<string, string>;
 };
 
-export async function ask({ method = "GET", path, headers = {}, sites = {}, services = {} }: Asked): Promise<Answer> {
+/** The real server, up for as long as `use` takes. */
+export async function serving<T>(
+  { sites = {}, services = {} }: Partial<Asked>,
+  use: (port: number) => Promise<T>,
+): Promise<T> {
   const publicDir = mkdtempSync(join(tmpdir(), "console-"));
   mkdirSync(join(publicDir, "fonts"));
   for (const file of ["index.html", "app.js", "notes.txt", "fonts/a.woff2"]) writeFileSync(join(publicDir, file), file);
-  const server = createServer(createHandler({ port: 0, sites, services, publicDir }));
+  const server = createServer(createHandler({ port: 0, sites, services, publicDir }, areas));
   rmSync(publicDir, { recursive: true }); // read once, at start
   await new Promise<void>((up) => server.listen(0, "127.0.0.1", up));
   try {
-    return await new Promise<Answer>((done, failed) => {
-      const { port } = server.address() as AddressInfo;
-      request({ host: "127.0.0.1", port, method, path, headers, agent: false }, (res) => {
-        let body = "";
-        res.on("data", (part) => (body += part));
-        res.on("end", () => done({ status: res.statusCode!, headers: res.headers, body }));
-      })
-        .on("error", failed)
-        .end();
-    });
+    return await use((server.address() as AddressInfo).port);
   } finally {
     server.close();
   }
 }
 
-/** A service that says what runs, as the engine does: it answers one person's token alone. */
-export async function service(answer: () => { status: number; body: string }, token: string) {
+export const ask = ({ method = "GET", path, headers = {}, body: said, ...at }: Asked): Promise<Answer> =>
+  serving(
+    at,
+    (port) =>
+      new Promise<Answer>((done, failed) => {
+        request({ host: "127.0.0.1", port, method, path, headers, agent: false }, (res) => {
+          let body = "";
+          res.on("data", (part) => (body += part));
+          res.on("end", () => done({ status: res.statusCode!, headers: res.headers, body }));
+        })
+          .on("error", failed)
+          .end(said);
+      }),
+  );
+
+/** A service as the engine is: it answers one person's token alone, and notes what it is asked. */
+export type Answers = (what: string, body: string) => { status: number; body: string };
+export async function service(answer: Answers, token: string) {
   const asked: string[] = [];
-  const server = createServer((req, res) => {
-    asked.push(`${req.method} ${req.url}`);
+  const server = createServer(async (req, res) => {
+    let said = "";
+    for await (const part of req) said += part;
+    const [path, query] = req.url!.split(/(?=\?)/);
+    const what = `${req.method} ${decodeURIComponent(path)}${query ?? ""}`; // a path is read decoded, as there
+    asked.push(said ? `${what} ${said}` : what);
     const known = req.headers.authorization === `Bearer ${token}`;
-    const { status, body } = known ? answer() : { status: 401, body: '{"refused":"bad-signature"}' };
+    const { status, body } = known ? answer(what, said) : { status: 401, body: '{"refused":"bad-signature"}' };
     res.writeHead(status, { "content-type": "application/json", location: "https://elsewhere.example.org/" }).end(body);
   });
   await new Promise<void>((up) => server.listen(0, "127.0.0.1", up));

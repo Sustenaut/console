@@ -4,16 +4,24 @@ import { useEffect, useState } from "react";
 
 const CHANGED = "console:navigated";
 
-export function navigate(path: string): void {
-  history.pushState(null, "", path);
+export function navigate(to: string): void {
+  history.pushState(null, "", to);
   dispatchEvent(new Event(CHANGED));
 }
 
-/** The path shown, kept up to date with links, Back and Forward. */
-export function usePath(): string {
-  const [path, setPath] = useState(location.pathname);
+/** Changes the query alone, in place: Back then leaves the page, whatever was chosen on it. */
+export function setQuery(query: string): void {
+  history.replaceState(null, "", `${location.pathname}${query && `?${query}`}`);
+  dispatchEvent(new Event(CHANGED));
+}
+
+const shown = () => location.pathname + location.search;
+
+/** The path and query shown, kept up to date with links, Back and Forward. */
+export function useAddress(): { path: string; query: string } {
+  const [address, setAddress] = useState(shown);
   useEffect(() => {
-    const changed = () => setPath(location.pathname);
+    const changed = () => setAddress(shown());
     const follow = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const link = (e.target as Element).closest("a[href]") as HTMLAnchorElement | null;
@@ -21,7 +29,8 @@ export function usePath(): string {
       // The skip link stays on the page; the proxy's paths (sign out) are not the console's.
       if (link.hash || link.pathname.startsWith("/oauth2/")) return;
       e.preventDefault();
-      if (link.pathname !== location.pathname) navigate(link.pathname);
+      const to = link.pathname + link.search;
+      if (to !== shown()) navigate(to);
     };
     addEventListener("popstate", changed);
     addEventListener(CHANGED, changed);
@@ -32,5 +41,6 @@ export function usePath(): string {
       document.removeEventListener("click", follow);
     };
   }, []);
-  return path;
+  const [path, query = ""] = address.split(/\?(.*)/s, 2);
+  return { path, query };
 }

@@ -39,6 +39,9 @@ Given(
   "an area {string} with the action {string}, watching {string}",
   (world: World, key: string, id: string, w: string) => add(world, area(key, [action(id)], w)),
 );
+Given("an area {string} with the action {string} in the console", (world: World, key: string, id: string) =>
+  add(world, area(key, [{ ...action(id), at: { path: `/${key}` } }])),
+);
 Given("the instance has the sites {string}", (world: World, sites: string) => {
   world.sites = Object.fromEntries(names(sites).map((s) => [s, `https://${s}.example.org`]));
 });
@@ -69,6 +72,14 @@ Then("the problems are", (world: World, table: DataTable) => {
 });
 Then("they are offered {string}", (world: World, ids: string) => {
   expect(world.offered!.flatMap((a) => a.actions.map((x) => x.id))).toEqual(names(ids));
+});
+When("a person looks for the area {string}", (world: World, key: string) => {
+  const all = offered(areas, { email: "", permissions: [], sites: world.sites });
+  world.offered = all.filter((a) => a.key === key);
+});
+Then("its actions are inside the console", (world: World) => {
+  const [{ href, actions }] = world.offered!;
+  expect(actions.map((a) => a.inside && a.href.startsWith(`${href}?`))).toEqual(actions.map(() => true));
 });
 Then("it is blocked, saying {string}", (world: World, said: string) => {
   expect(world.offered![0].actions.map((a) => a.blocked)).toEqual([undefined, said]);

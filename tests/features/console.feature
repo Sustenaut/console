@@ -23,11 +23,11 @@ Feature: The console, one place to run the platform from
     Then the page says "No page of yours has anything that waits for you."
 
   Scenario: An area's page shows every action there, and what a blocked one needs
-    Given "dana@example.org" holds the roles ""
-    When they open "/access"
-    Then the page is headed "Access"
-    And the breadcrumbs are "Home, Access"
-    And the page says "Needs the role access-proposer"
+    Given "dana@example.org" holds the roles "notebooks"
+    When they open "/workspace"
+    Then the page is headed "Workspace"
+    And the breadcrumbs are "Home, Workspace"
+    And the page says "Needs the role estimate"
 
   Scenario: Going to an area changes the page in place, and Back returns
     Given "dana@example.org" holds the roles "convergence"

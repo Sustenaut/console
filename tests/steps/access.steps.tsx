@@ -398,5 +398,6 @@ Then("the log was read {int} times", async (world: World, n: number) => {
 });
 
 Then(/^the button "([^"]*)" is (enabled|disabled)$/, async (_: World, name: string, is: string) => {
-  expect(await screen.findByRole("button", { name })).toHaveProperty("disabled", is === "disabled");
+  const button = (await screen.findByRole("button", { name })) as HTMLButtonElement;
+  expect(button.disabled || button.getAttribute("aria-disabled") === "true").toBe(is === "disabled");
 });

@@ -13,7 +13,11 @@ type World = {
   services: Record<string, string>;
   stops: (() => void)[];
   asked: string[];
+  /** While it is there, what is read waits for it. */
   wait?: Promise<void>;
+  go?: () => void;
+  /** What is read is answered with an error. */
+  stumbles?: boolean;
   freezes?: Freezes;
   fleet: FleetRuns;
   /** What the next button is refused with. */
@@ -75,6 +79,7 @@ function answer(world: World, what: string, body: string): { status?: number; bo
   if (path === "/console/operations") return { body: { format: "operations/1", operations: [] } };
   if (path.startsWith(`${ROOT}/f`) && !path.includes("fleet") && !f)
     return { status: 503, body: { refused: "This engine freezes nothing" } };
+  if (method === "GET" && world.stumbles) return { status: 500, body: "no" };
   if (method === "POST" && world.no) return { status: 409, body: { refused: world.no } };
   if (method === "POST" && f && /\/(freezes|windows)$/.test(path)) {
     const { reason, minutes: n } = JSON.parse(body) as Terms;
@@ -112,7 +117,7 @@ Given("the engine may freeze auth, or open its admin window, for up to 30 minute
       return { status, body: JSON.stringify(body) };
     },
     token,
-    () => world.wait,
+    (what) => (what.startsWith("GET") ? world.wait : undefined),
   );
   Object.assign(world, { services: { convergence: at }, asked });
   world.stops.push(stop);
@@ -149,6 +154,24 @@ Given("the engine could not unfreeze auth: {string}", (world: World, why: string
 });
 Given("auth is frozen past its end", (world: World) => {
   world.freezes!.current = piece("freeze", { past: true, expected_end: minutes(-3) });
+});
+
+Given("the engine stumbles", (world: World) => {
+  world.stumbles = true;
+});
+When("the engine is back", (world: World) => {
+  world.stumbles = false;
+});
+Given("the next look fails, and is slow to", async (world: World) => {
+  world.stumbles = true;
+  world.wait = new Promise((go) => (world.go = go));
+  world.stops.unshift(world.go!);
+  const before = world.asked.length;
+  await waitFor(() => expect(world.asked.length).toBeGreaterThan(before));
+});
+When("the slow look has failed", async (world: World) => {
+  world.go!();
+  await new Promise((r) => setTimeout(r, 50)); // its answer has been drawn by now
 });
 
 When("the engine has opened the window", (world: World) => {

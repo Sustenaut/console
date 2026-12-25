@@ -1,7 +1,7 @@
 // What was read before is shown at once, while it is read again: a page never waits for its service
 // when it has something to show, and says how old that is. It is kept by the console's page alone,
 // never in the browser's storage: it may name people, and must be gone when the page is.
-import { Callout } from "@sustenaut/ui";
+import { Button, Callout } from "@sustenaut/ui";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Refused, type Service } from "./app";
 
@@ -62,7 +62,8 @@ export function useFresh<T>(
         if (live) setShown(got);
         end();
       },
-      (e) => end(refusal(e)),
+      // Nothing is wrong when a newer answer came meanwhile, from a button.
+      (e) => end(asked < (mine.get(key)?.turn ?? 0) ? undefined : refusal(e)),
     );
     return () => {
       live = false;
@@ -128,7 +129,12 @@ export function Reading<T>({
   return (
     <div className="flex flex-col gap-4">
       {of.problem ? (
-        <RefusedCallout problem={of.problem} lines={still} />
+        <>
+          <RefusedCallout problem={of.problem} lines={still} />
+          <span>
+            <Button onClick={of.again}>Try again</Button>
+          </span>
+        </>
       ) : (
         <p role="status" className="m-0 text-sm text-muted">
           {of.busy || !at ? [`Reading ${what}…`, ...still].join(" ") : `Read at ${at}.`}

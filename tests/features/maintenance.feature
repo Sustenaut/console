@@ -35,6 +35,24 @@ Feature: Maintenance, inside the console
       When they open the tab "Fleet runs"
       Then the page says "Sustenaut/release-state/fleet-runs.json: not JSON"
 
+    Scenario: A page that could not be read is read again at a press
+      Given the engine stumbles
+      When they open "/maintenance?tab=state"
+      Then the page says "The answer was 500"
+      When the engine is back
+      And they press "Try again"
+      Then the page says "Nothing is frozen, and no admin window is open"
+
+    Scenario: A look that fails after a button's newer answer spoils nothing
+      Given auth is frozen past its end
+      When they open "/maintenance?tab=state"
+      Then the page says "auth is still frozen"
+      Given the next look fails, and is slow to
+      When they press "Unfreeze auth"
+      Then the page says "Nothing is frozen, and no admin window is open"
+      When the slow look has failed
+      Then the page does not say "The answer was 500"
+
   Rule: Admin windows
 
     Scenario: Opening one asks first, then shows each step until it is open, and closes it

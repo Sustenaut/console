@@ -5,6 +5,7 @@ export const maintenance: Area = {
   label: "Maintenance",
   about: "Fleet runs, freezes and admin windows.",
   icon: "maintenance",
+  service: "convergence",
   actions: [
     {
       id: "maintenance.window",
@@ -12,7 +13,7 @@ export const maintenance: Area = {
       help: "Opens the sign-in service's admin tunnel for a set time, then closes it.",
       words: ["tunnel", "keycloak", "auth", "close"],
       permissions: ["convergence"],
-      at: { site: "convergence", path: "/freezes" },
+      at: { path: "/maintenance?tab=danger&action=window" },
     },
     {
       id: "maintenance.freeze",
@@ -20,7 +21,7 @@ export const maintenance: Area = {
       help: "Sign-in keeps working while changes to accounts wait.",
       words: ["lock", "auth", "update", "thaw"],
       permissions: ["convergence"],
-      at: { site: "convergence", path: "/freezes" },
+      at: { path: "/maintenance?tab=danger&action=freeze" },
     },
     {
       id: "maintenance.fleet",
@@ -28,7 +29,7 @@ export const maintenance: Area = {
       help: "The nightly and the other scheduled runs, and Run now.",
       words: ["nightly", "bump", "update", "schedule", "security"],
       permissions: ["convergence"],
-      at: { site: "convergence", path: "/fleet-runs" },
+      at: { path: "/maintenance?tab=runs" },
     },
   ],
   watch: { what: "Fleet runs that failed", action: "maintenance.fleet" },

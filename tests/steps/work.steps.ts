@@ -69,6 +69,9 @@ Given("the engine could not close an admin window", (world: World) =>
     }),
   ),
 );
+Given("the engine says it belongs to {string}", (world: World, area: string) => {
+  world.operations = world.operations.map((o) => ({ ...o, area }));
+});
 Given("the engine ended a freeze {int} hour(s) ago", (world: World, hours: number) =>
   works(world, operation("freeze:f0", "Freeze of auth", { state: "done", step: "Ended", ended_at: ago(hours) })),
 );
@@ -96,7 +99,8 @@ Given("the engine does not know the person's token", async (world: World) => {
 });
 
 When("the window opens", (world: World) => {
-  world.operations = [operation("window:f1", "Admin window of auth", { step: "Open until 11:00" })];
+  const [{ area }] = world.operations;
+  world.operations = [operation("window:f1", "Admin window of auth", { step: "Open until 11:00", area })];
 });
 When("the page is hidden and shown again", async (world: World) => {
   await waitFor(() => expect(world.asked).toHaveLength(1));

@@ -1,8 +1,9 @@
 // What runs, or lately ended, drawn from what the services say: on the landing page, and on the
 // page of its area beside the button that started it.
 import type { Running, Work } from "@console/contract";
-import { ExternalIcon, OperationStatus } from "@sustenaut/ui";
+import { OutLink, OperationStatus } from "@sustenaut/ui";
 import { useEffect, useState } from "react";
+import { apps } from "./apps";
 
 const DAY = 24 * 3600 * 1000;
 const going = (w: Work) => w.state === "asked" || w.state === "waiting" || w.state === "running";
@@ -59,6 +60,24 @@ function about(w: Work): string {
   return going(w) && w.expectedEnd ? `${started} Ends by ${day(w.expectedEnd)}.` : started;
 }
 
+/** To where the work is shown step by step, and acted on: its area's page here, once the area has
+ *  moved in, or the service's own site. */
+function Look({ work: w }: { work: Work }) {
+  const words = w.again ? "Try again" : "Details";
+  const inside = Object.hasOwn(apps, w.area) ? apps[w.area].work : undefined;
+  if (!inside)
+    return (
+      <OutLink href={w.href} variant="action" className="min-h-control">
+        {words}
+      </OutLink>
+    );
+  return (
+    <a href={inside} className="inline-flex min-h-control items-center font-semibold text-link">
+      {words}
+    </a>
+  );
+}
+
 /** `area` leaves out the other areas' work. Nothing at all is drawn when there is nothing to say. */
 export function RunningWork({ running, area }: { running?: Running; area?: string }) {
   if (!running) return null;
@@ -82,16 +101,7 @@ export function RunningWork({ running, area }: { running?: Running; area?: strin
             steps: w.steps.map((s) => ({ ...s, at: clock(s.at) })),
             href: undefined,
             detail: about(w),
-            action: (
-              <a
-                href={w.href}
-                target="_blank"
-                rel="noopener"
-                className="inline-flex min-h-control items-center gap-1 font-semibold text-link"
-              >
-                {w.again ? "Try again" : "Details"} <ExternalIcon />
-              </a>
-            ),
+            action: <Look work={w} />,
           }}
         />
       ))}

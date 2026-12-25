@@ -2,17 +2,17 @@
 // as dots, filtered and paged by the engine; also the default when the address has a filter), State (the converger's last check and the change in flight) and Danger zone
 // (invite a person, make or edit a set, each its own tab: for a controller or access-proposer). Each
 // tab's content is drawn only while it is open; the tabs and the filters are the URL's query. The
-// tabs are there at once: what they show is read meanwhile, all of it when the page opens (fresh.tsx).
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+// tabs are there at once: what they show is read meanwhile, all of it when the page opens.
+import { changing, type Service } from "@console/contract";
+import { Reading, RefusedCallout, useFresh, type Fresh } from "@console/contract/fresh";
+import { useEffect, useState, type ReactNode } from "react";
 import {
-  Button,
+  ActionForm,
   Callout,
-  ConfirmDialog,
   DotMatrix,
   Field,
   FilterBar,
   FilterMenu,
-  FormSection,
   Pager,
   Panel,
   Tabs,
@@ -21,9 +21,8 @@ import {
   slugOf,
   type Tone,
 } from "@sustenaut/ui";
-import { Reading, TabName, useFresh, type Fresh, type Kept } from "./fresh";
 import { Help } from "./Help";
-import { changing, ChangeLine, FrozenBanner, frozenSaid, Out, said, SaidCallout, type Said } from "./shared";
+import { ChangeLine, FrozenBanner, frozenSaid, Out, said, SaidCallout, type Said } from "./shared";
 import type { AccessClient, AccessView, Asked, ChangeView, PeoplePage } from "./types";
 
 const TONES: Record<string, Tone> = { ready: "success", missing: "danger", drift: "danger", blocked: "danger" };
@@ -32,14 +31,14 @@ const FILTERS = ["name", "domain", "page"];
 
 export function TeamPage({
   client,
-  kept,
+  service,
   query: text,
   onQuery,
   every,
 }: {
   client: AccessClient;
-  /** What was read before, on this page or on an earlier visit to it. */
-  kept: Kept;
+  /** What was read before, on this page or on an earlier visit to it, is kept by it. */
+  service: Service;
   query: string;
   onQuery: (query: string) => void;
   /** How often the change in flight is asked after, in ms. */
@@ -50,8 +49,8 @@ export function TeamPage({
   for (const key of FILTERS) if (query.get(key)) asked.set(key, query.get(key)!);
   for (const s of query.getAll("set")) asked.append("set", s);
   const filters = asked.toString();
-  const team = useFresh(kept, "team", client.team);
-  const people = useFresh(kept, `people?${filters}`, () => client.people(filters));
+  const team = useFresh(service, "team", client.team);
+  const people = useFresh(service, `people?${filters}`, () => client.people(filters));
   const view = team.it;
   const [holder, setHolder] = useState<ChangeView | null>(view?.holder ?? null);
   // A change confirmed here may be newer than an answer that was on its way: that one stays.
@@ -70,7 +69,7 @@ export function TeamPage({
       });
   }, [shut]); // eslint-disable-line react-hooks/exhaustive-deps
   const read = (draw: (view: AccessView) => ReactNode) => (
-    <Reading of={team}>
+    <Reading of={team} what="who has access">
       {(view) => (view.problem ? <Callout tone="warning">{view.problem}</Callout> : draw(view))}
     </Reading>
   );
@@ -92,19 +91,21 @@ export function TeamPage({
             label: "Help",
             content: (
               <div className="flex flex-col gap-4">
-                <SaidCallout said={team.problem ?? null} />
+                <RefusedCallout problem={team.problem} />
                 <Help />
               </div>
             ),
           },
           {
             id: "team",
-            label: <TabName busy={people.busy}>Team</TabName>,
+            label: "Team",
+            busy: people.busy,
             content: <Team people={people} query={query} update={update} />,
           },
           {
             id: "state",
-            label: <TabName busy={team.busy}>State</TabName>,
+            label: "State",
+            busy: team.busy,
             content: read((view) => (
               <State
                 view={view}
@@ -121,7 +122,8 @@ export function TeamPage({
           },
           {
             id: "danger",
-            label: <TabName busy={!view && team.busy}>Danger zone</TabName>,
+            label: "Danger zone",
+            busy: !view && team.busy,
             icon: <WarningIcon />,
             disabled: known && !mayEdit,
             tip: known && !mayEdit ? `${view.viewer?.why || "This needs edit rights"}.` : undefined,
@@ -197,7 +199,7 @@ function Team({
           onToggle={toggle}
         />
       </FilterBar>
-      <Reading of={people}>
+      <Reading of={people} what="who has access">
         {(found) => (
           <>
             <DotMatrix
@@ -331,11 +333,13 @@ function State({
   );
 }
 
-type Pending = { kind: string; subject: string; asked: Asked[]; title: string; lines: string[] };
+/** What a confirmed change does next, under the list of what it changes. */
+const NOTE =
+  "Confirming approves it: the engine opens one pull request, merges it once its checks pass, and applies it.";
+const confirm = "Confirm and apply";
 
-/** The Danger zone: invite a person (the default), make a set, edit a set, one tab each with a line
- *  saying what it does and help on each field. Each opens the confirm dialog; its confirmation is the
- *  approval, and starts the change. */
+/** The Danger zone: invite a person (the default), make a set, edit a set, one tab each. Each asks
+ *  before it goes on; the confirmation is the approval, and starts the change. */
 function DangerZone({
   view,
   holder,
@@ -354,55 +358,24 @@ function DangerZone({
 }) {
   const sets = view.sets ?? [];
   const permissions = view.permissions ?? [];
-  const [pending, setPending] = useState<Pending | null>(null);
-  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Said | null>(null);
-  const [address, setAddress] = useState("");
-  const [chosen, setChosen] = useState<string[]>([]);
-  const [made, setMade] = useState("");
-  const [madeDescription, setMadeDescription] = useState("");
-  const [madePermission, setMadePermission] = useState(permissions[0] ?? "");
-  const [edited, setEdited] = useState(sets[0] ?? "");
-  const [description, setDescription] = useState("");
-  const [granted, setGranted] = useState("");
-  const inFlight = view.frozen
+  const blocked = view.frozen
     ? frozenSaid(view.frozen)
     : holder && !holder.ended
       ? `A change is in flight (${holder.by}'s): wait for it to end.`
-      : "";
-
-  const ask = (p: Pending) => (e: FormEvent) => {
-    e.preventDefault();
+      : undefined;
+  const change = async (kind: string, subject: string, asked: Asked[]) => {
     setProblem(null);
-    setPending(p);
+    started(await client.change({ kind, subject, asked, blob: view.blob ?? "" }));
   };
-  const confirm = async () => {
-    if (!pending) return;
-    setBusy(true);
-    try {
-      const change = await client.change({
-        kind: pending.kind,
-        subject: pending.subject,
-        asked: pending.asked,
-        blob: view.blob ?? "",
-      });
-      setPending(null);
-      started(change);
-    } catch (e) {
-      setPending(null);
-      setProblem(said(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const editAsked: Asked[] = [
-    ...(description ? [{ change: "describe" as const, set: edited, description }] : []),
-    ...(granted ? [{ change: "grant" as const, set: edited, permission: granted }] : []),
+  const shared = { blocked, onRefused: (e: unknown) => setProblem(said(e)) };
+  const edits = (v: { set: string; description: string; permission: string }): Asked[] => [
+    ...(v.description ? [{ change: "describe" as const, set: v.set, description: v.description }] : []),
+    ...(v.permission ? [{ change: "grant" as const, set: v.set, permission: v.permission }] : []),
   ];
-  const invite = address.trim().toLowerCase();
   return (
     <div className="flex flex-col gap-4">
-      {inFlight && <Callout tone="warning">{inFlight}</Callout>}
+      {blocked && !view.frozen && <Callout tone="warning">{blocked}</Callout>}
       <SaidCallout said={problem} />
       <Tabs
         label="Danger zone actions"
@@ -413,179 +386,125 @@ function DangerZone({
             id: "invite",
             label: "Invite a person",
             content: (
-              <form
-                className="max-w-xl"
-                onSubmit={ask({
-                  kind: "invite",
-                  subject: invite,
-                  asked: [{ change: "add-person", address: invite, sets: chosen }],
-                  title: `Invite ${invite}?`,
-                  lines: [`${invite} gets an account and an invitation, in ${chosen.join(", ")}.`],
+              <ActionForm
+                {...shared}
+                title="Invite a person"
+                help="Give someone an account and put them in sets. They get an email to set up sign-in."
+                start={{ address: "", sets: [] as string[] }}
+                fields={[
+                  {
+                    name: "address",
+                    kind: "email",
+                    label: "Email address",
+                    help: "Where the invitation goes, and the name they sign in with. Kept in lower case.",
+                  },
+                  { name: "sets", kind: "choices", label: "Their sets (at least one)", options: sets },
+                ]}
+                submit="Invite"
+                ask={({ address, sets }) => ({
+                  title: `Invite ${address.toLowerCase()}?`,
+                  lines: [`${address.toLowerCase()} gets an account and an invitation, in ${sets.join(", ")}.`],
+                  note: NOTE,
+                  confirm,
                 })}
-              >
-                <FormSection
-                  legend="Invite a person"
-                  hint="Give someone an account and put them in sets. They get an email to set up sign-in."
-                >
-                  <Field
-                    label="Email address"
-                    help="Where the invitation goes, and the name they sign in with. Kept in lower case."
-                  >
-                    <input type="email" value={address} onChange={(e) => setAddress(e.target.value)} />
-                  </Field>
-                  <fieldset className="m-0 flex flex-wrap gap-3 border-0 p-0">
-                    <legend className="mb-1 p-0 text-sm">Their sets (at least one)</legend>
-                    {sets.map((s) => (
-                      <label key={s} className="flex min-h-control items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={chosen.includes(s)}
-                          onChange={(e) =>
-                            setChosen((now) => (e.target.checked ? [...now, s] : now.filter((c) => c !== s)))
-                          }
-                        />
-                        {s}
-                      </label>
-                    ))}
-                  </fieldset>
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    disabled={busy || Boolean(inFlight) || !invite || chosen.length === 0}
-                  >
-                    Invite
-                  </Button>
-                </FormSection>
-              </form>
+                onSubmit={({ address, sets }) =>
+                  change("invite", address.toLowerCase(), [
+                    { change: "add-person", address: address.toLowerCase(), sets },
+                  ])
+                }
+              />
             ),
           },
           {
             id: "new-set",
             label: "New set",
             content: (
-              <form
-                className="max-w-xl"
-                onSubmit={ask({
-                  kind: "set",
-                  subject: made,
-                  asked: [
-                    { change: "describe", set: made, description: madeDescription },
-                    { change: "grant", set: made, permission: madePermission },
-                  ],
-                  title: `Make the set ${made}?`,
-                  lines: [`The set ${made}, "${madeDescription}", holding ${madePermission}.`],
+              <ActionForm
+                {...shared}
+                title="New set"
+                help="Make a permission set: a named group of permissions that people can then be put in."
+                start={{ set: "", description: "", permission: permissions[0] ?? "" }}
+                fields={[
+                  {
+                    name: "set",
+                    label: "Name",
+                    help: "Short, lower case, with dashes, like docs-reviewers. It cannot be renamed later.",
+                  },
+                  {
+                    name: "description",
+                    label: "What it is for",
+                    help: "One line people read when choosing sets, like Reviews documents before they are published.",
+                  },
+                  {
+                    name: "permission",
+                    kind: "choice",
+                    label: "Its first permission",
+                    help: "A set holds at least one permission. Add more later under Edit a set.",
+                    options: permissions,
+                  },
+                ]}
+                submit="Make the set"
+                ask={(v) => ({
+                  title: `Make the set ${v.set}?`,
+                  lines: [`The set ${v.set}, "${v.description}", holding ${v.permission}.`],
+                  note: NOTE,
+                  confirm,
                 })}
-              >
-                <FormSection
-                  legend="New set"
-                  hint="Make a permission set: a named group of permissions that people can then be put in."
-                >
-                  <Field
-                    label="Name"
-                    help="Short, lower case, with dashes, like docs-reviewers. It cannot be renamed later."
-                  >
-                    <input value={made} onChange={(e) => setMade(e.target.value.trim())} />
-                  </Field>
-                  <Field
-                    label="What it is for"
-                    help="One line people read when choosing sets, like Reviews documents before they are published."
-                  >
-                    <input value={madeDescription} onChange={(e) => setMadeDescription(e.target.value)} />
-                  </Field>
-                  <Field
-                    label="Its first permission"
-                    help="A set holds at least one permission. Add more later under Edit a set."
-                  >
-                    <select value={madePermission} onChange={(e) => setMadePermission(e.target.value)}>
-                      {permissions.map((p) => (
-                        <option key={p}>{p}</option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Button
-                    type="submit"
-                    disabled={busy || Boolean(inFlight) || !made || !madeDescription || !madePermission}
-                  >
-                    Make the set
-                  </Button>
-                </FormSection>
-              </form>
+                onSubmit={(v) => change("set", v.set, edits(v))}
+              />
             ),
           },
           {
             id: "edit-set",
             label: "Edit a set",
             content: (
-              <form
-                className="max-w-xl"
-                onSubmit={ask({
-                  kind: "set",
-                  subject: edited,
-                  asked: editAsked,
-                  title: `Change the set ${edited}?`,
+              <ActionForm
+                {...shared}
+                title="Edit a set"
+                help="Change what a set is for, or give it one more permission. Everyone in the set gets the new permission."
+                start={{ set: sets[0] ?? "", description: "", permission: "" }}
+                fields={({ set }) => [
+                  {
+                    name: "set",
+                    kind: "choice",
+                    label: "Set",
+                    help: "The set to change. Its people keep their place in it.",
+                    options: sets,
+                  },
+                  {
+                    name: "description",
+                    label: "New description",
+                    help: "Leave empty to keep the description shown.",
+                    placeholder: view.described?.[set],
+                    optional: true,
+                  },
+                  {
+                    name: "permission",
+                    kind: "choice",
+                    label: "Add a permission",
+                    help: "Only permissions the set does not hold yet are offered. Taking a permission away is not done here.",
+                    options: permissions.filter((p) => !(view.holds?.[set] ?? []).some((h) => p.endsWith(`/${h}`))),
+                    none: "None",
+                    optional: true,
+                  },
+                ]}
+                check={(v) => (edits(v).length ? undefined : "Give a new description, a permission to add, or both.")}
+                submit="Change the set"
+                ask={(v) => ({
+                  title: `Change the set ${v.set}?`,
                   lines: [
-                    ...(description ? [`Its description becomes "${description}".`] : []),
-                    ...(granted ? [`It holds ${granted} too.`] : []),
+                    ...(v.description ? [`Its description becomes "${v.description}".`] : []),
+                    ...(v.permission ? [`It holds ${v.permission} too.`] : []),
                   ],
+                  note: NOTE,
+                  confirm,
                 })}
-              >
-                <FormSection
-                  legend="Edit a set"
-                  hint="Change what a set is for, or give it one more permission. Everyone in the set gets the new permission."
-                >
-                  <Field label="Set" help="The set to change. Its people keep their place in it.">
-                    <select value={edited} onChange={(e) => setEdited(e.target.value)}>
-                      {sets.map((s) => (
-                        <option key={s}>{s}</option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="New description" help="Leave empty to keep the description shown.">
-                    <input
-                      value={description}
-                      placeholder={view.described?.[edited] ?? ""}
-                      onChange={(e) => setDescription(e.target.value)}
-                    />
-                  </Field>
-                  <Field
-                    label="Add a permission"
-                    help="Only permissions the set does not hold yet are offered. Taking a permission away is not done here."
-                  >
-                    <select value={granted} onChange={(e) => setGranted(e.target.value)}>
-                      <option value="">None</option>
-                      {permissions
-                        .filter((p) => !(view.holds?.[edited] ?? []).some((h) => p.endsWith(`/${h}`)))
-                        .map((p) => (
-                          <option key={p}>{p}</option>
-                        ))}
-                    </select>
-                  </Field>
-                  <Button type="submit" disabled={busy || Boolean(inFlight) || editAsked.length === 0}>
-                    Change the set
-                  </Button>
-                </FormSection>
-              </form>
+                onSubmit={(v) => change("set", v.set, edits(v))}
+              />
             ),
           },
         ]}
       />
-      <ConfirmDialog
-        open={pending !== null}
-        title={pending?.title ?? ""}
-        confirm="Confirm and apply"
-        busy={busy}
-        onConfirm={() => void confirm()}
-        onCancel={() => setPending(null)}
-      >
-        <ul className="m-0 flex flex-col gap-1 pl-5">
-          {(pending?.lines ?? []).map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-        <p className="m-0 text-sm text-muted">
-          Confirming approves it: the engine opens one pull request, merges it once its checks pass, and applies it.
-        </p>
-      </ConfirmDialog>
     </div>
   );
 }

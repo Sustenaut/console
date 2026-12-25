@@ -171,8 +171,8 @@ Then("the row of {string} is one link, named by its title and told by its help",
   const help = document.getElementById(link.getAttribute("aria-describedby")!)!;
   expect(link.textContent).toBe(title + help.textContent);
 });
-Then("there is a button {string}", (_: World, name: string) => {
-  screen.getByRole("button", { name });
+Then("there is a button {string}", async (_: World, name: string) => {
+  await screen.findByRole("button", { name });
 });
 // Waits: a page tidies its address just after it is drawn.
 Then("the address is {string}", (_: World, path: string) =>

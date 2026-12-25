@@ -1,21 +1,24 @@
 // The console's own pages: the landing page and one page for each area.
 import type { OfferedAction, OfferedArea, Running } from "@console/contract";
-import { ExternalIcon } from "@sustenaut/ui";
+import { LinkCard, OutLink, PageHeading } from "@sustenaut/ui";
 import type { ReactNode } from "react";
 import { RunningWork } from "./work";
 
 const focus = "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent";
 const panel = "rounded-panel border border-rule bg-surface";
 
-/** Where an action's link leads: one of today's sites opens beside the console, which stays where
- *  it is; a page of the console's own takes its place. */
-const leads = (action: OfferedAction) =>
-  action.inside ? { href: action.href } : { href: action.href, target: "_blank", rel: "noopener" };
-
-function ActionLink({ action, className, children }: { action: OfferedAction; className: string; children: string }) {
+/** An action's link: one of today's sites opens beside the console, which stays where it is; a page
+ *  of the console's own takes its place. */
+function ActionLink({ action, children }: { action: OfferedAction; children: string }) {
+  if (!action.inside)
+    return (
+      <OutLink href={action.href} variant="action" className="self-start">
+        {children}
+      </OutLink>
+    );
   return (
-    <a {...leads(action)} className={`${className} ${focus}`}>
-      {children} {!action.inside && <ExternalIcon />}
+    <a href={action.href} className={`inline-flex min-h-8 items-center self-start font-semibold text-link ${focus}`}>
+      {children}
     </a>
   );
 }
@@ -31,9 +34,7 @@ export function ToLookAt({ areas }: { areas: OfferedArea[] }) {
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {watched.map((w) => (
           <li key={w.action.id}>
-            <ActionLink action={w.action} className="inline-flex min-h-8 items-center gap-1 font-semibold text-link">
-              {w.what}
-            </ActionLink>
+            <ActionLink action={w.action}>{w.what}</ActionLink>
           </li>
         ))}
       </ul>
@@ -69,11 +70,7 @@ export function Landing({ areas, running }: { areas: OfferedArea[]; running?: Ru
             {area.actions
               .filter((a) => !a.blocked)
               .map((a) => (
-                <ActionLink
-                  key={a.id}
-                  action={a}
-                  className="inline-flex min-h-8 items-center gap-1 self-start font-semibold text-link"
-                >
+                <ActionLink key={a.id} action={a}>
                   {a.title}
                 </ActionLink>
               ))}
@@ -84,55 +81,11 @@ export function Landing({ areas, running }: { areas: OfferedArea[]; running?: Ru
   );
 }
 
-const row = `flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 ${panel}`;
-
-/** An action: a card pressed anywhere on it, outlined in green under the pointer. The link's name is the title alone, for a screen reader. */
-function Row({ action: a }: { action: OfferedAction }) {
-  return (
-    <a
-      href={a.href}
-      target="_blank"
-      rel="noopener"
-      aria-labelledby={`title-${a.id}`}
-      aria-describedby={`help-${a.id}`}
-      className={`text-ink no-underline transition hover:border-link hover:ring-1 hover:ring-link ${row} ${focus}`}
-    >
-      <span className="min-w-0 flex-1">
-        <span id={`title-${a.id}`} className="block font-bold">
-          {a.title}
-        </span>
-        <span id={`help-${a.id}`} className="block text-sm text-muted">
-          {a.help}
-        </span>
-      </span>
-      <span className="text-link">
-        <ExternalIcon />
-      </span>
-    </a>
-  );
-}
-
-/** One this person may not use: what it is, and what it needs. It goes nowhere, so nothing hovers. */
-function Blocked({ action: a }: { action: OfferedAction }) {
-  return (
-    <div className={row}>
-      <span className="min-w-0 flex-[1_1_18rem]">
-        <span className="block font-bold">{a.title}</span>
-        <span className="block text-sm text-muted">{a.help}</span>
-      </span>
-      <span className="text-sm font-semibold text-muted">{a.blocked}</span>
-    </div>
-  );
-}
-
 /** An area drawn by its own app: the console gives the heading, the app everything under it. */
 export function AppPage({ title, about, children }: { title: string; about?: string; children: ReactNode }) {
   return (
     <>
-      <div className="flex flex-col gap-1.5">
-        <h1 className="m-0 font-display text-3xl font-extrabold break-words">{title}</h1>
-        {about && <p className="m-0 max-w-[65ch] text-muted">{about}</p>}
-      </div>
+      <PageHeading title={title} lede={about} />
       {children}
     </>
   );
@@ -141,13 +94,18 @@ export function AppPage({ title, about, children }: { title: string; about?: str
 export function AreaPage({ area, running }: { area: OfferedArea; running?: Running }) {
   return (
     <>
-      <div className="flex flex-col gap-1.5">
-        <h1 className="m-0 font-display text-3xl font-extrabold">{area.label}</h1>
-        <p className="m-0 max-w-[65ch] text-muted">{area.about}</p>
-      </div>
+      <PageHeading title={area.label} lede={area.about} />
       <ul aria-label="Actions" className="m-0 flex list-none flex-col gap-3 p-0">
         {area.actions.map((a) => (
-          <li key={a.id}>{a.blocked ? <Blocked action={a} /> : <Row action={a} />}</li>
+          <li key={a.id}>
+            <LinkCard
+              title={a.title}
+              note={a.help}
+              href={a.blocked ? undefined : a.href}
+              newTab={!a.inside}
+              needs={a.blocked}
+            />
+          </li>
         ))}
       </ul>
       <RunningWork running={running} area={area.key} />

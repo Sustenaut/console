@@ -20,7 +20,8 @@ export function routes(areas: Area[], services: Record<string, string>): Map<str
 }
 
 /** The sign-in is a cookie, which a browser sends along whatever page asks: so what changes
- *  something must come from the console's own page, which the browser itself says in Origin. */
+ *  something must come from the console's own page, which the browser itself says in Origin. The
+ *  engine leans on this: its /console/ paths take the token alone, and no token of a form. */
 function fromHere({ headers: { origin = "", host } }: IncomingMessage): boolean {
   return URL.canParse(origin) && new URL(origin).host === host;
 }

@@ -191,7 +191,10 @@ Given("the engine then reports the change {string}, then {string}", (world: Worl
   world.states = [change(a, false), change(b, true, { said: b === "applied" ? "Applied by its Fulfil." : "" })];
 });
 
-Given("auth is frozen until {string}", (world: World, until: string) => {
+Given(/^auth is frozen until (\d+):(\d+) today$/, (world: World, hour: string, minute: string) => {
+  const end = new Date();
+  end.setHours(Number(hour), Number(minute), 0, 0);
+  const until = end.toISOString();
   const frozen = {
     what: "auth",
     until,
@@ -329,7 +332,10 @@ When("they type {string} as {string}", async (world: World, text: string, label:
 });
 
 When("they choose {string} as {string}", async (world: World, option: string, label: string) => {
-  await world.user.selectOptions((await screen.findAllByLabelText(label)).at(-1)!, option);
+  // What a list offers may come with the engine's answer.
+  const list = () => screen.getAllByLabelText<HTMLSelectElement>(label).at(-1)!;
+  await waitFor(() => expect([...list().options].flatMap((o) => [o.value, o.text])).toContain(option));
+  await world.user.selectOptions(list(), option);
 });
 
 When("they tick {string}", async (world: World, label: string) => {
@@ -413,8 +419,8 @@ Then("the help for {string} says {string}", async (_w: World, field: string, tex
 
 Then("the button {string} is disabled, saying {string}", async (_w: World, name: string, why: string) => {
   const button = await screen.findByRole("button", { name });
-  expect(button).toHaveProperty("disabled", true);
-  expect(button.closest("[title]")?.getAttribute("title")).toBe(why);
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent).toBe(why);
 });
 
 Then("there is no button {string}", (_w: World, name: string) => {
@@ -441,5 +447,6 @@ Then("the log was read {int} times", async (world: World, n: number) => {
 });
 
 Then(/^the button "([^"]*)" is (enabled|disabled)$/, async (_: World, name: string, is: string) => {
-  expect(await screen.findByRole("button", { name })).toHaveProperty("disabled", is === "disabled");
+  const button = (await screen.findByRole("button", { name })) as HTMLButtonElement;
+  expect(button.disabled || button.getAttribute("aria-disabled") === "true").toBe(is === "disabled");
 });

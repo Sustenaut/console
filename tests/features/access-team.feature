@@ -223,7 +223,7 @@ Feature: The team's access, inside the console
 
   Scenario: While auth is frozen, the page says until when and the Danger zone waits
     Given the engine knows them as a controller
-    And auth is frozen until "2026-12-21T13:45:00Z"
+    And auth is frozen until 13:45 today
     When they open "/access"
     Then the page says "auth is being updated: access changes are paused until 13:45 (your time)."
     When they open the tab "Danger zone"

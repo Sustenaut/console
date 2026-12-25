@@ -3,8 +3,9 @@
 // Resend invitation, Put back). Save opens a dialog listing the change; confirming it approves it,
 // and the Log tab opens on it.
 import { useEffect, useState } from "react";
-import { Button, Callout, ConfirmByName, ConfirmDialog, FormSection, Tabs, Tag, inputClass } from "@sustenaut/ui";
-import { changing, ChangeLine, FrozenBanner, frozenSaid, Out, said, SaidCallout, Why, type Said } from "./shared";
+import { Button, Callout, ConfirmByName, ConfirmDialog, DangerAction, Tabs, Tag, inputClass } from "@sustenaut/ui";
+import { changing } from "@console/contract";
+import { ChangeLine, FrozenBanner, frozenSaid, Out, said, SaidCallout, type Said } from "./shared";
 import type { AccessClient, Asked, ChangeView, LogEntry, PersonView, Removal } from "./types";
 
 const ENDED_BADLY = new Set(["failed", "stopped", "lost", "refused"]);
@@ -241,11 +242,9 @@ function AccessTab({
             Add access
           </Button>
         )}
-        <Why why={why}>
-          <Button variant="primary" disabled={Boolean(why) || busy} onClick={() => setConfirming(true)}>
-            Save
-          </Button>
-        </Why>
+        <Button variant="primary" why={why} disabled={busy} onClick={() => setConfirming(true)}>
+          Save
+        </Button>
       </div>
       <ConfirmDialog
         open={confirming}
@@ -403,20 +402,14 @@ function DangerZone({ person, client }: { person: PersonView; client: AccessClie
     removal.state === "done" &&
     Boolean(removal.deleted_on) &&
     (removal.deleted_on ?? "") > today;
-  if (person.frozen)
-    // A run of auth would be refused while it is frozen: none of these is offered until it ends.
-    return (
-      <div className="flex flex-col gap-6">
-        <Callout tone="warning">{frozenSaid(person.frozen)}</Callout>
-        {removal && <RemovalLine address={person.address} removal={removal} />}
-      </div>
-    );
+  // A run of auth would be refused while it is frozen: none of these is offered until it ends.
+  const waits = person.frozen ? frozenSaid(person.frozen) : undefined;
   return (
     <div className="flex flex-col gap-6">
       <SaidCallout said={told} />
       {removal && <RemovalLine address={person.address} removal={removal} />}
       {mayPutBack && (
-        <FormSection legend="Put back">
+        <DangerAction title="Put back" unavailable={waits}>
           <ConfirmByName
             name={person.address}
             summary={`Put ${person.address} back`}
@@ -425,14 +418,14 @@ function DangerZone({ person, client }: { person: PersonView; client: AccessClie
             action="Put back now"
             onConfirm={() => void act(client.restore, "restore", `Putting ${person.address} back`)}
           />
-        </FormSection>
+        </DangerAction>
       )}
       {!removed && (
-        <FormSection legend="Send the invitation again">
-          <p className="m-0 text-sm text-muted">
-            This emails them a new link that asks them to register a passkey, for someone who never finished signing up
-            or who has lost theirs (a new phone, say).
-          </p>
+        <DangerAction
+          title="Send the invitation again"
+          help="This emails them a new link that asks them to register a passkey, for someone who never finished signing up or who has lost theirs (a new phone, say)."
+          unavailable={waits}
+        >
           {person.resend && (
             <p className="m-0 text-sm text-muted">
               Last sent again by <Out href={person.resend.run}>a run</Out> that{" "}
@@ -447,10 +440,10 @@ function DangerZone({ person, client }: { person: PersonView; client: AccessClie
               Send the invitation again
             </Button>
           </span>
-        </FormSection>
+        </DangerAction>
       )}
-      {!removed && !self && (
-        <FormSection legend="Remove person">
+      {!removed && (
+        <DangerAction title="Remove person" unavailable={self ? "You can't remove yourself." : waits}>
           <ConfirmByName
             name={person.address}
             summary={`Remove ${person.address}`}
@@ -459,9 +452,8 @@ function DangerZone({ person, client }: { person: PersonView; client: AccessClie
             action="Remove now"
             onConfirm={() => void act(client.remove, "remove", `Removing ${person.address}`)}
           />
-        </FormSection>
+        </DangerAction>
       )}
-      {!removed && self && <p className="m-0 text-sm text-muted">You can't remove yourself.</p>}
     </div>
   );
 }

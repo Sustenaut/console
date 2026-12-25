@@ -49,6 +49,6 @@ Feature: Area packages, each on its own
 
   Scenario: An area reaches the contract and nothing else of the console
     When the packages' imports are read
-    Then every area package imports only "@console/contract, @sustenaut/ui, react"
+    Then every area package imports only "@console/contract, @console/contract/fresh, @sustenaut/ui, react"
     And the contract package imports only "@sustenaut/ui, react"
     And every area package is in the console

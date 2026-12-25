@@ -33,8 +33,22 @@ export type AreaProps = {
   every: number;
 };
 
+/** The page's state as the address's query, and a change to it. */
+export function changing(query: string, onQuery: (query: string) => void) {
+  const now = new URLSearchParams(query);
+  const update = (change: (q: URLSearchParams) => void) => {
+    const next = new URLSearchParams(now);
+    change(next);
+    onQuery(next.toString());
+  };
+  return [now, update] as const;
+}
+
 export type AreaApp = {
   /** What a page below the area's address adds to the breadcrumbs; the last one is its heading. */
   crumbs: (path: string) => { label: string; href?: string }[];
   Page: (props: AreaProps) => ReactNode;
+  /** The address where the area shows what runs there, step by step. The landing page's work leads
+   *  there; without it, to the service's own site. */
+  work?: string;
 };

@@ -107,7 +107,7 @@ Feature: The console's server
       | GET    | /api/access/%zz                   | https://console.example.org | application/json | 404    |
       | GET    | /api/access.else                  | https://console.example.org | application/json | 404    |
       | GET    | /api/accesses                     | https://console.example.org | application/json | 404    |
-      | GET    | /api/maintenance                  | https://console.example.org | application/json | 404    |
+      | GET    | /api/health                       | https://console.example.org | application/json | 404    |
       | POST   | /api/access/changes               | https://other.example.org   | application/json | 403    |
       | POST   | /api/access/changes               | null                        | application/json | 403    |
       | POST   | /api/access/changes               |                             | application/json | 403    |

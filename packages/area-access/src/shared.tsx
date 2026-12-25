@@ -1,20 +1,9 @@
 // What the Team access page and a person's page share: the address's query as the page's state, the change in
 // flight (followed until it ends), and a refusal shown as the engine said it.
 import { Refused } from "@console/contract";
-import { Button, Callout, ExternalIcon, Tag, type Tone } from "@sustenaut/ui";
+import { Button, Callout, OutLink, PausedNotice, pauseEnd, Spinner, Tag, type Tone } from "@sustenaut/ui";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AccessClient, ChangeView, Frozen } from "./types";
-
-/** The page's state as the address's query, and a change to it. */
-export function changing(query: string, onQuery: (query: string) => void) {
-  const now = new URLSearchParams(query);
-  const update = (change: (q: URLSearchParams) => void) => {
-    const next = new URLSearchParams(now);
-    change(next);
-    onQuery(next.toString());
-  };
-  return [now, update] as const;
-}
 
 /** The address of a page on the engine's own site (the app gives it). */
 export const EnginePage = createContext((path: string) => path);
@@ -22,17 +11,7 @@ export const EnginePage = createContext((path: string) => path);
 /** A link out of the console, in a tab of its own: a run on the engine's site, a commit on GitHub. */
 export function Out({ href, children }: { href: string; children: ReactNode }) {
   const page = useContext(EnginePage);
-  return (
-    <a
-      className="text-link underline underline-offset-4"
-      href={href.startsWith("/") ? page(href) : href}
-      target="_blank"
-      rel="noopener"
-    >
-      {children}
-      <ExternalIcon />
-    </a>
-  );
+  return <OutLink href={href.startsWith("/") ? page(href) : href}>{children}</OutLink>;
 }
 
 export type Said = { tone: Tone; text: string; lines?: string[]; href?: string };
@@ -45,15 +24,8 @@ export function said(e: unknown): Said {
 export function SaidCallout({ said: s }: { said: Said | null }) {
   if (!s) return null;
   return (
-    <Callout tone={s.tone}>
+    <Callout tone={s.tone} details={s.lines}>
       {s.href ? <Out href={s.href}>{s.text}</Out> : s.text}
-      {s.lines && s.lines.length > 0 && (
-        <ul className="mt-2 mb-0 pl-5 text-sm">
-          {s.lines.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      )}
     </Callout>
   );
 }
@@ -128,13 +100,7 @@ export function ChangeLine({
   return (
     <div className="flex flex-col gap-1.5" aria-live="polite">
       <span className="flex flex-wrap items-center gap-2">
-        {!now.ended && (
-          <span
-            role="progressbar"
-            aria-label="In flight"
-            className="inline-block size-4 animate-spin rounded-full border-2 border-rule border-t-primary"
-          />
-        )}
+        {!now.ended && <Spinner label="In flight" />}
         <Tag tone={TONES[now.step] ?? "neutral"}>{STEPS[now.step] ?? now.step}</Tag>
         <span className="font-semibold">{describe(now)}</span>
         <span className="text-sm text-muted">
@@ -176,29 +142,14 @@ export function describe(change: ChangeView): string {
   return parts.join("; ") || change.kind;
 }
 
-/** Shows a disabled control's reason on hover: a wrapper, since a disabled button gets no hover. */
-export function Why({ why, children }: { why?: string; children: ReactNode }) {
-  return why ? (
-    <span title={why} className="inline-flex">
-      {children}
-    </span>
-  ) : (
-    <>{children}</>
-  );
-}
+/** The sentence a freeze puts on every access action, with its end in the reader's own time. */
+const paused = (what: string, end: string) => `${what} is being updated: access changes are paused until ${end}.`;
 
-/** The sentence a freeze puts on every access action: "auth is being updated: access changes are
- *  paused until 13:45 (your time)", the end in the reader's own time zone. */
-export function frozenSaid(frozen: Frozen): string {
-  const end = new Date(frozen.until);
-  const clock = Number.isNaN(end.getTime())
-    ? "it ends"
-    : `${end.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} (your time)`;
-  return `${frozen.what} is being updated: access changes are paused until ${clock}.`;
-}
+/** Why an access action waits while a freeze holds the lock. */
+export const frozenSaid = (frozen: Frozen) => paused(frozen.what, pauseEnd(frozen.until));
 
 /** The banner while a freeze holds the lock: Save and Remove person wait, and say why. */
 export function FrozenBanner({ frozen }: { frozen?: Frozen | null }) {
   if (!frozen) return null;
-  return <Callout tone="warning">{frozenSaid(frozen)}</Callout>;
+  return <PausedNotice until={frozen.until} say={(end) => paused(frozen.what, end)} />;
 }

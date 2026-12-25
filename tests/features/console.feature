@@ -7,7 +7,8 @@ Feature: The console, one place to run the platform from
     When they open "/"
     Then the page is headed "What do you want to do?"
     And the sidebar lists "Approvals, Services, Health, Maintenance, Access"
-    And the link "Open an admin window" goes to "https://engine.example.org/freezes" in a new tab
+    And the link "Open an admin window" goes to "/maintenance?tab=danger&action=window"
+    And the link "See or start a fleet run" goes to "/maintenance?tab=runs"
 
   Scenario: What the console can't read is never called clear
     Given "dana@example.org" holds the roles "convergence, observability"
@@ -62,8 +63,8 @@ Feature: The console, one place to run the platform from
   Scenario: Finding an action by a word that is not in its name
     Given "dana@example.org" holds the roles "convergence"
     When they open "/"
-    And they search for "tunnel" and press Enter
-    Then "https://engine.example.org/freezes" opens in a new tab
+    And they search for "sign off" and press Enter
+    Then "https://engine.example.org/approvals" opens in a new tab
 
   Scenario Outline: An address that is no page for this person
     Given "dana@example.org" holds the roles "notebooks"
@@ -91,8 +92,8 @@ Feature: The console, one place to run the platform from
 
   Scenario: An action's whole row is its link
     Given "dana@example.org" holds the roles "convergence"
-    When they open "/maintenance"
-    Then the row of "Open an admin window" is one link, named by its title and told by its help
+    When they open "/services"
+    Then the row of "Start a run" is one link, named by its title and told by its help
 
   Scenario: Dark mode is a press away, and stays
     Given "dana@example.org" holds the roles "convergence"

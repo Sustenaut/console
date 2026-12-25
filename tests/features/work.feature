@@ -7,20 +7,31 @@ Feature: What runs, wherever it was started
 
   Scenario Outline: Work under way is shown where the person is, and moves on by itself
     Given the engine is opening an admin window
+    And the engine says it belongs to "<area>"
     When they open "<page>"
     Then the work "Admin window of auth" is "running" at "Open: Container started"
     And the work says "its pod is Pending"
     And the work says "Started by owner@example.org"
     And the work says "fix a client"
     And the work says "Ends by"
-    And the work's link "Details" goes to "/freezes" on the engine, in a new tab
     When the window opens
     Then the work "Admin window of auth" is "running" at "Open until 11:00"
 
     Examples:
-      | page         |
-      | /            |
-      | /maintenance |
+      | page      | area        |
+      | /         | maintenance |
+      | /services | services    |
+
+  Scenario: An area drawn in the console shows its own work step by step
+    Given the engine is opening an admin window
+    When they open "/"
+    Then the link "Details" goes to "/maintenance?tab=state"
+
+  Scenario: Another area's work leads to the service's own site
+    Given the engine is opening an admin window
+    And the engine says it belongs to "services"
+    When they open "/"
+    Then the work's link "Details" goes to "/freezes" on the engine, in a new tab
 
   Scenario: Another area's page leaves it out
     Given the engine is opening an admin window
@@ -29,10 +40,10 @@ Feature: What runs, wherever it was started
 
   Scenario: Work that failed says why, and where to try again
     Given the engine could not close an admin window
-    When they open "/maintenance"
+    When they open "/"
     Then the work "Admin window of auth" is "failed" at "Not closed"
     And the work says "the API server said 403"
-    And the work's link "Try again" goes to "/freezes" on the engine, in a new tab
+    And the link "Try again" goes to "/maintenance?tab=state"
 
   Scenario: Work that ended stays for a day
     Given the engine ended a freeze 1 hour ago
@@ -91,5 +102,6 @@ Feature: What runs, wherever it was started
 
   Scenario: A link out of the service leads to the service itself
     Given the engine's work links to "https://elsewhere.example.org/x"
+    And the engine says it belongs to "services"
     When they open "/"
     Then the work's link "Details" goes to "/" on the engine, in a new tab

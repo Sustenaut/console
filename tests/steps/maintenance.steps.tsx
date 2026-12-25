@@ -96,7 +96,13 @@ function answer(world: World, what: string, body: string): { status?: number; bo
 
 Given("the engine may freeze auth, or open its admin window, for up to 30 minutes", async (world: World) => {
   const auth = { repository: "Sustenaut/auth", what: "auth", unit: "auth", workflow: "auth.yml" };
-  world.freezes = { declared: [{ ...auth, max_minutes: 30, window: true }], current: null, ended: [], problem: "" };
+  world.freezes = {
+    declared: [{ ...auth, max_minutes: 30, window: true }],
+    current: null,
+    ended: [],
+    problem: "",
+    holds: [],
+  };
   world.fleet = {
     problem: "",
     runs: [
@@ -156,6 +162,17 @@ Given("auth is frozen past its end", (world: World) => {
   world.freezes!.current = piece("freeze", { past: true, expected_end: minutes(-3) });
 });
 
+Given("a wave and its release are under way", (world: World) => {
+  const since = minutes(-5);
+  world.freezes!.holds = [
+    { kind: "wave", id: "w1", state: "approved", since },
+    { kind: "release", id: "r1", state: "merging", since },
+  ];
+});
+When("the wave has ended", (world: World) => {
+  world.freezes!.holds = [];
+});
+
 Given("the engine stumbles", (world: World) => {
   world.stumbles = true;
 });
@@ -198,6 +215,11 @@ Then("the step {string} is {string}", (_: World, name: string, state: string) =>
 Then("the step {string} is {string}, saying {string}", async (_: World, name: string, state: string, said: string) => {
   const step = (await screen.findByText(name)).closest("li")!;
   expect([step.dataset.state, step.textContent]).toEqual([state, expect.stringContaining(said)]);
+});
+Then("deploys are held by {string}", async (_: World, list: string) => {
+  const rows = within(await screen.findByRole("list", { name: "Deploys are held by" })).getAllByRole("listitem");
+  const held = rows.map((row) => `${row.children[1].textContent} ${row.children[0].textContent}`);
+  expect(held).toEqual(names(list));
 });
 Then("the engine was asked to change nothing", (world: World) => {
   expect(world.asked.filter((call) => call.startsWith("POST"))).toEqual([]);

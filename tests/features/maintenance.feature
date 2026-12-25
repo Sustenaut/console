@@ -53,6 +53,14 @@ Feature: Maintenance, inside the console
       When the slow look has failed
       Then the page does not say "The answer was 500"
 
+    Scenario: What holds the engine's deploys is said, until it ends
+      Given a wave and its release are under way
+      When they open "/maintenance?tab=state"
+      Then the page says "Held until what is under way ends"
+      And deploys are held by "A release wave approved, A release merging"
+      When the wave has ended
+      Then the page says "Nothing holds a deploy of the engine"
+
   Rule: Admin windows
 
     Scenario: Opening one asks first, then shows each step until it is open, and closes it

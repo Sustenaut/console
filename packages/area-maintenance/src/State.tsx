@@ -1,11 +1,11 @@
 // The State tab: the freeze or admin window that is on, with each step of the Job that opens or
-// closes it, and the ones that ended.
+// closes it, what holds the engine's deploys, and the ones that ended.
 import { refusal, RefusedCallout } from "@console/contract/fresh";
 import type { Refused } from "@console/contract";
 import { Button, OperationStatus, Panel, PausedNotice, Tag } from "@sustenaut/ui";
 import { useState } from "react";
 import type { Client } from "./client";
-import type { Freezes, Piece } from "./types";
+import type { Freezes, Hold, Piece } from "./types";
 import { clock, day } from "./words";
 
 /** The end a person presses for, said as what it does. */
@@ -30,8 +30,43 @@ function Until({ piece: { kind, what, past, expected_end } }: { piece: Piece }) 
   );
 }
 
+const HELD_BY: Record<Hold["kind"], string> = {
+  wave: "A release wave",
+  release: "A release",
+  run: "A run",
+  freeze: "A freeze",
+  window: "An admin window",
+};
+
+/** What a new version of the engine waits for, since its restart would break it. */
+function Deploys({ holds }: { holds: Hold[] }) {
+  return (
+    <Panel
+      eyebrow="Engine deploys"
+      title={holds.length ? "Held until what is under way ends" : "Nothing holds a deploy of the engine"}
+    >
+      {holds.length > 0 && (
+        <>
+          <p className="m-0 max-w-prose text-sm text-muted">
+            A restart of the engine would break these. Its deploy waits for them, for 45 minutes at most.
+          </p>
+          <ul aria-label="Deploys are held by" className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
+            {holds.map(({ kind, id, state, since }) => (
+              <li key={`${kind} ${id}`} className="flex flex-wrap items-center gap-2">
+                <Tag>{state}</Tag>
+                <span className="font-semibold">{HELD_BY[kind]}</span>
+                <span className="text-sm text-muted">since {day(since)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Panel>
+  );
+}
+
 export function State({
-  found: { current, ended },
+  found: { current, ended, holds },
   client,
   answered,
 }: {
@@ -84,6 +119,7 @@ export function State({
           </p>
         </Panel>
       )}
+      <Deploys holds={holds} />
       <Panel eyebrow="Before" title="Freezes and admin windows that ended">
         {ended.length === 0 ? (
           <p className="m-0 text-sm text-muted">None yet.</p>

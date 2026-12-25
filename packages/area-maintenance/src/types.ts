@@ -37,7 +37,16 @@ export type Declared = {
   window: boolean;
 };
 
-export type Freezes = { declared: Declared[]; current: Piece | null; ended: Piece[]; problem: string };
+/** What is under way in the engine, which a new version of it waits for: its kind, never whose. */
+export type Hold = { kind: "wave" | "release" | "run" | "freeze" | "window"; id: string; state: string; since: string };
+
+export type Freezes = {
+  declared: Declared[];
+  current: Piece | null;
+  ended: Piece[];
+  problem: string;
+  holds: Hold[];
+};
 
 export type Start = {
   key: string;

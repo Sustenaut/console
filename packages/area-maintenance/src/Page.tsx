@@ -1,6 +1,6 @@
 // /maintenance: the scheduled runs across the fleet, freezes and admin windows. Tabs: Help (the
-// default), Fleet runs, State (the freeze or window that is on, and the ones before it) and Danger
-// zone (open a window, freeze). The open tab is the URL's query. The tabs are there at once: what
+// default), Fleet runs, State (the freeze or window that is on, what holds the engine's deploys, and
+// the ones before it) and Danger zone (open a window, freeze). The open tab is the URL's query. The tabs are there at once: what
 // they show is read meanwhile, and looked at again while something moves.
 import { changing, type AreaProps } from "@console/contract";
 import { Reading, useFresh } from "@console/contract/fresh";
@@ -15,7 +15,9 @@ import { State } from "./State";
 export function MaintenancePage({ query: text, onQuery, service, every }: AreaProps) {
   const client = useMemo(() => clientOf(service), [service]);
   const [query, update] = changing(text, onQuery);
-  const freezes = useFresh(service, "freezes", client.freezes, (it) => (it.current ? every : undefined));
+  const freezes = useFresh(service, "freezes", client.freezes, (it) =>
+    it.current || it.holds.length ? every : undefined,
+  );
   // The engine itself asks GitHub once a minute, so a run is looked at less often.
   const fleet = useFresh(service, "fleet", client.fleet, (it) =>
     it.runs.some((run) => run.rows.some(open)) ? every * 5 : undefined,

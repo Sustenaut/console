@@ -27,7 +27,7 @@ export function Help() {
           </li>
           <li>
             <Tab to="state">State</Tab> shows the freeze or admin window that is on, step by step, with the button that
-            ends it, and the ones before it.
+            ends it, and the ones before it. It also says what the engine's own deploys wait for.
           </li>
           <li>
             <Tab to="danger">Danger zone</Tab> is where you open an admin window or freeze account changes.

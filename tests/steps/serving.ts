@@ -74,9 +74,9 @@ export async function service(answer: Answers, token: string, wait: () => Promis
     const [path, query] = req.url!.split(/(?=\?)/);
     const what = `${req.method} ${decodeURIComponent(path)}${query ?? ""}`; // a path is read decoded, as there
     asked.push(said ? `${what} ${said}` : what);
-    await wait();
     const known = req.headers.authorization === `Bearer ${token}`;
     const { status, body } = known ? answer(what, said) : { status: 401, body: '{"refused":"bad-signature"}' };
+    await wait();
     res.writeHead(status, { "content-type": "application/json", location: "https://elsewhere.example.org/" }).end(body);
   });
   await new Promise<void>((up) => server.listen(0, "127.0.0.1", up));

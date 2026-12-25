@@ -4,7 +4,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { said, SaidCallout, type Said } from "./shared";
 
-type Got<T> = { it: T; at: Date };
+/** `turn` counts the reads as they were asked: a late answer never replaces a newer one. */
+type Got<T> = { it: T; at: Date; turn: number };
+let turns = 0;
 export type Kept = Map<string, Got<unknown>>;
 
 export type Fresh<T> = {
@@ -27,11 +29,12 @@ export function useFresh<T>(kept: Kept, key: string, ask: () => Promise<T>): Fre
   const [ended, setEnded] = useState<{ key: string; turn: number; problem?: Said }>();
   useEffect(() => {
     let live = true;
+    const asked = ++turns;
     const end = (problem?: Said) => live && setEnded({ key, turn, problem });
     ask().then(
       (it) => {
-        const got = { it, at: new Date() };
-        kept.set(key, got);
+        const got = { it, at: new Date(), turn: asked };
+        if (asked > (kept.get(key)?.turn ?? 0)) kept.set(key, got);
         if (live) setShown(got);
         end();
       },

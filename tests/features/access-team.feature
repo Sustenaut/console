@@ -43,6 +43,19 @@ Feature: The team's access, inside the console
     Then the row "carl@example.org" links to "/access/carl[at]example[dot]org" and has dots in "docs"
     And no tab shows that it is reading
 
+  Scenario: An older answer that comes late does not replace a newer one
+    Given the engine takes its time
+    When they open "/access?tab=team"
+    Then the engine was asked "GET /console/access/people"
+    When they follow "Home" in the breadcrumbs
+    Given the engine now holds carl@example.org too, and answers at once, but not what it was asked before
+    When they go back
+    Then the row "carl@example.org" links to "/access/carl[at]example[dot]org" and has dots in "docs"
+    When the engine answers
+    And they open the tab "Help"
+    And they open the tab "Team"
+    Then the row "carl@example.org" links to "/access/carl[at]example[dot]org" and has dots in "docs"
+
   Scenario: Reading it again fails: what was read before stays, and says how old it is
     When they open "/access?tab=team"
     And they follow "bob@example.org"

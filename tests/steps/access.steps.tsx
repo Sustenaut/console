@@ -284,14 +284,24 @@ const slow = (world: World) => {
   world.stops.unshift(world.go!);
 };
 Given("the engine takes its time", slow);
-Given("the engine takes its time, and now holds carl@example.org too", (world: World) => {
-  slow(world);
+const joined = (world: World) => {
   const carl = { address: "carl@example.org", slug: "carl[at]example[dot]org", sets: ["docs"] };
   world.people = {
     ...world.people,
     people: [...world.people.people, { ...carl, controller: false, switched_off: false }],
   };
+};
+Given("the engine takes its time, and now holds carl@example.org too", (world: World) => {
+  slow(world);
+  joined(world);
 });
+Given(
+  "the engine now holds carl@example.org too, and answers at once, but not what it was asked before",
+  (world: World) => {
+    joined(world);
+    world.wait = undefined;
+  },
+);
 When("the engine answers", (world: World) => {
   world.go!();
   world.wait = undefined;

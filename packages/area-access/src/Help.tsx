@@ -49,8 +49,8 @@ export function Help() {
             Controllers are not changed on this page.
           </li>
           <li>
-            Only a controller can remove a person, on that person's page. The account is switched off at once and
-            deleted 30 days later; until then it can be put back.
+            Only a controller can remove a person or put them back, on that person's page. The account is switched off
+            at once and deleted 30 days later; until then it can be put back.
           </li>
         </Lines>
       </Panel>

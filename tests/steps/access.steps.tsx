@@ -332,7 +332,10 @@ When("they type {string} as {string}", async (world: World, text: string, label:
 });
 
 When("they choose {string} as {string}", async (world: World, option: string, label: string) => {
-  await world.user.selectOptions((await screen.findAllByLabelText(label)).at(-1)!, option);
+  // What a list offers may come with the engine's answer.
+  const list = () => screen.getAllByLabelText<HTMLSelectElement>(label).at(-1)!;
+  await waitFor(() => expect([...list().options].flatMap((o) => [o.value, o.text])).toContain(option));
+  await world.user.selectOptions(list(), option);
 });
 
 When("they tick {string}", async (world: World, label: string) => {

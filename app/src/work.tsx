@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { apps } from "./apps";
 
 const DAY = 24 * 3600 * 1000;
-const going = (w: Work) => w.state === "asked" || w.state === "waiting" || w.state === "running";
+const moving = (w: Work) => w.state === "asked" || w.state === "running";
+const going = (w: Work) => moving(w) || w.state === "waiting"; // for a person, perhaps for hours
 
 /** Worth a person's look: it goes on, it waits to be tried again, or it ended in the last day. */
 export const recent = (w: Work, now: number) => going(w) || w.again || now - Date.parse(w.endedAt) < DAY;
@@ -34,7 +35,7 @@ export function useRunning(pace: Pace = usual): Running | undefined {
       if (over) return;
       setRunning(found);
       clearTimeout(timer); // the page may have been shown again meanwhile, and read too
-      if (!document.hidden) timer = setTimeout(() => void read(), pace(found.work.some(going)));
+      if (!document.hidden) timer = setTimeout(() => void read(), pace(found.work.some(moving)));
     };
     const shown = () => {
       if (!document.hidden) void read();
@@ -60,11 +61,18 @@ function about(w: Work): string {
   return going(w) && w.expectedEnd ? `${started} Ends by ${day(w.expectedEnd)}.` : started;
 }
 
-/** To where the work is shown step by step, and acted on: its area's page here, once the area has
- *  moved in, or the service's own site. */
+/** To where the work is shown step by step, and acted on: its run on GitHub, its area's page here,
+ *  once the area has moved in, or the service's own site. */
 function Look({ work: w }: { work: Work }) {
-  const words = w.again ? "Try again" : "Details";
-  const inside = Object.hasOwn(apps, w.area) ? apps[w.area].work : undefined;
+  const github = w.href.startsWith("https://github.com/");
+  const words = w.again
+    ? "Try again"
+    : !github
+      ? "Details"
+      : w.state === "waiting"
+        ? "Approve on GitHub"
+        : "See the run";
+  const inside = !github && Object.hasOwn(apps, w.area) ? apps[w.area].work : undefined;
   if (!inside)
     return (
       <OutLink href={w.href} variant="action" className="min-h-control">

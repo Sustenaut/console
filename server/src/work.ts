@@ -13,8 +13,10 @@ const state = (value: unknown): Work["state"] => {
   return value as Work["state"];
 };
 
+const GITHUB_RUN = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+$/;
+
 /** One operation as the service at `from` wrote it (`operations/1`). Its links are paths on that
- *  service: one that leads anywhere else is not followed. */
+ *  service, or a run's page on GitHub: one that leads anywhere else is not followed. */
 function read(o: Said, from: string): Work {
   const id = text(o.id);
   const title = text(o.title);
@@ -39,7 +41,7 @@ function read(o: Said, from: string): Work {
     endedAt: text(o.ended_at),
     why: text(o.why),
     again: Boolean(o.retry),
-    href: to.origin === from ? to.href : from,
+    href: to.origin === from || GITHUB_RUN.test(to.href) ? to.href : from,
   };
 }
 

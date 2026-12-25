@@ -78,6 +78,24 @@ Given("the engine ended a freeze {int} hour(s) ago", (world: World, hours: numbe
 Given("the engine ended a freeze before it kept the time", (world: World) =>
   works(world, operation("freeze:f0", "Freeze of auth", { state: "done", step: "Ended" })),
 );
+const RUN = "https://github.com/Sustenaut/release-controlplane/actions/runs/5555";
+Given("the engine has a release wave {string} at {string}", (world: World, state: string, step: string) =>
+  works(
+    world,
+    operation("wave:w1", "Release wave of 2 packages", {
+      area: "releases",
+      state,
+      step,
+      steps: [
+        { name: "pubrel 0.9.4", state: "stopped", said: "left out: its main moved, so the next wave plans it again" },
+        { name: "pubfleet 0.13.1", state },
+      ],
+      reason: "",
+      expected_end: null,
+      journal: RUN,
+    }),
+  ),
+);
 Given("the engine's work links to {string}", (world: World, journal: string) =>
   works(world, operation("window:f1", "Admin window of auth", { journal })),
 );
@@ -131,6 +149,10 @@ Then(
     expect([link.href, link.target, link.rel]).toEqual([`${world.services.convergence}${path}`, "_blank", "noopener"]);
   },
 );
+Then("the work's link {string} goes to its run on GitHub, in a new tab", async (_: World, name: string) => {
+  const link = within(await work()).getByRole("link", { name: new RegExp(`^${name}`) }) as HTMLAnchorElement;
+  expect([link.href, link.target, link.rel]).toEqual([RUN, "_blank", "noopener"]);
+});
 Then(/^no (?:other area's )?work is shown$/, async (world: World) => {
   await waitFor(() => expect(world.asked[0]).toBe("GET /console/operations"));
   await new Promise((r) => setTimeout(r, 50)); // its answer has been drawn by now
@@ -139,3 +161,7 @@ Then(/^no (?:other area's )?work is shown$/, async (world: World) => {
 Then("the engine is asked {int} times", (world: World, times: number) =>
   waitFor(() => expect(world.asked).toHaveLength(times)),
 );
+Then("the engine is asked once, and no more while they look", async (world: World) => {
+  await new Promise((r) => setTimeout(r, 200)); // moving work is read again well within this
+  expect(world.asked).toHaveLength(1);
+});

@@ -100,6 +100,24 @@ Feature: What runs, wherever it was started
     When they open "/"
     Then the work says "What runs could not be read from the console's server"
 
+  Scenario Outline: A release wave leads to its run on GitHub: <state>
+    Given the engine has a release wave "<state>" at "<step>"
+    When they open "/"
+    Then the work "Release wave of 2 packages" is "<state>" at "<step>"
+    And the work says "left out: its main moved, so the next wave plans it again"
+    And the work's link "<link>" goes to its run on GitHub, in a new tab
+
+    Examples:
+      | state   | step                           | link              |
+      | waiting | Waits for approval on GitHub   | Approve on GitHub |
+      | running | Approved by Schryer: releasing | See the run       |
+
+  Scenario: Work that waits for a person is not read again and again
+    Given the engine has a release wave "waiting" at "Waits for approval on GitHub"
+    When they open "/"
+    Then the work "Release wave of 2 packages" is "waiting" at "Waits for approval on GitHub"
+    And the engine is asked once, and no more while they look
+
   Scenario: A link out of the service leads to the service itself
     Given the engine's work links to "https://elsewhere.example.org/x"
     And the engine says it belongs to "services"

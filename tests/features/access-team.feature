@@ -1,7 +1,8 @@
 Feature: The team's access, inside the console
   /access is drawn by the area's own package under the console's bar, from what the engine answers
-  the signed-in person. The Team tab (the default) shows who is in which permission set as dots, one
-  page of 25 at a time, filtered by the engine; the filters and the tab live in the address's query.
+  the signed-in person. The Help tab (the default) says how the page works, and is there before the
+  engine has answered. The Team tab shows who is in which permission set as dots, one page of 25 at
+  a time, filtered by the engine; the filters and the tab live in the address's query.
   Controllers have every set without being in it: their rows show rings, not dots. The State tab
   shows the converger's last check and the change in flight, linked to the commit, the walk and the
   runs. The Danger zone (marked with the warning icon) is a controller's or an access-proposer's:
@@ -11,8 +12,67 @@ Feature: The team's access, inside the console
   Background:
     Given the team holds anna@example.org in data and bob@example.org in data and docs
 
-  Scenario: The Team tab, with a breadcrumb, each person a row of dots linking to their page
+  Scenario: The help and every tab are there before the engine has answered
+    Given the engine takes its time
     When they open "/access"
+    Then the tab "Help" is open
+    And the page says "A set is a named group of permissions"
+    And the tab "Team" shows that it is reading
+    And the tab "State" shows that it is reading
+    And the engine was asked "GET /console/access"
+    And the engine was asked "GET /console/access/people"
+    When they open the tab "Team"
+    Then the page says "Reading who has access…"
+    And there is no row "bob@example.org"
+    When the engine answers
+    Then the row "bob@example.org" links to "/access/bob[at]example[dot]org" and has dots in "data, docs"
+    And the page says "Read at"
+    And no tab shows that it is reading
+
+  Scenario: Coming back, what was read before is shown while it is read again
+    When they open "/access?tab=team"
+    And they follow "bob@example.org"
+    Then the breadcrumbs are "Home, Access, bob@example.org"
+    Given the engine takes its time, and now holds carl@example.org too
+    When they go back
+    Then the row "bob@example.org" links to "/access/bob[at]example[dot]org" and has dots in "data, docs"
+    And the tab "Team" shows that it is reading
+    And the page says "Below is what was read at"
+    And there is no row "carl@example.org"
+    When the engine answers
+    Then the row "carl@example.org" links to "/access/carl[at]example[dot]org" and has dots in "docs"
+    And no tab shows that it is reading
+
+  Scenario: Reading it again fails: what was read before stays, and says how old it is
+    When they open "/access?tab=team"
+    And they follow "bob@example.org"
+    Then the breadcrumbs are "Home, Access, bob@example.org"
+    When the engine goes down
+    And they go back
+    Then the page says "The service did not answer as it should."
+    And the page says "Below is what was read at"
+    And the row "bob@example.org" links to "/access/bob[at]example[dot]org" and has dots in "data, docs"
+
+  Scenario: A filter that can't be read shows no other filter's people, and can be taken away
+    When they open "/access?tab=team"
+    Then the row "bob@example.org" links to "/access/bob[at]example[dot]org" and has dots in "data, docs"
+    When the engine goes down
+    And they type "x" as "Name"
+    Then the page says "The service did not answer as it should."
+    And there is no row "bob@example.org"
+
+  Scenario: A link to the Danger zone waits to hear whether they may use it
+    Given the engine takes its time
+    When they open "/access?tab=danger"
+    Then the tab "Danger zone" is open
+    And the tab "Danger zone" shows that it is reading
+    And the page says "Reading who has access…"
+    When the engine answers
+    Then the tab "Help" is open
+    And the address is "/access"
+
+  Scenario: The Team tab, with a breadcrumb, each person a row of dots linking to their page
+    When they open "/access?tab=team"
     Then the breadcrumbs are "Home, Access"
     And the tab "Team" is open
     And the engine was asked "GET /console/access/people"
@@ -24,17 +84,17 @@ Feature: The team's access, inside the console
     And the page says "3 people"
 
   Scenario: The filters are one row a test can select, every control the shared height
-    When they open "/access"
+    When they open "/access?tab=team"
     Then the filter row "team-filters" is the search "Filter people"
     And the filter row's name field, domain list and Sets button are each the shared control height
 
   Scenario: Filters ask the engine again and are kept in the URL
-    When they open "/access"
+    When they open "/access?tab=team"
     And they type "bo" as "Name"
     And they choose "example.org" as "Domain"
     And they tick "docs"
     Then the engine was asked "GET /console/access/people?name=bo&domain=example.org&set=docs"
-    And the address is "/access?name=bo&domain=example.org&set=docs"
+    And the address is "/access?tab=team&name=bo&domain=example.org&set=docs"
 
   Scenario: The URL's query is where the page starts, and Next moves to the next page
     When they open "/access?domain=example.org"
@@ -87,9 +147,11 @@ Feature: The team's access, inside the console
     Then the tab "Edit a set" is open
     And the page says "Everyone in the set gets the new permission."
 
-  Scenario: A problem is shown in place of the tabs
+  Scenario: A problem is shown in place of the team's state, beside the help
     Given the engine could not read the access config: "state.json has no access block"
     When they open "/access"
+    Then the tab "Help" is open
+    When they open the tab "State"
     Then the page says "state.json has no access block"
 
   Scenario: A controller invites a person: the dialog's confirmation starts the change, then State follows it

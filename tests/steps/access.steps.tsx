@@ -22,6 +22,9 @@ type World = {
   log: LogEntry[];
   refusal?: { refused: string; lines: string[] };
   states: ChangeView[];
+  /** While it is there, the engine's answers wait for it. */
+  wait?: Promise<void>;
+  go?: () => void;
 };
 
 const OWNER = { address: "owner@example.eu", may_propose: true, why: "", may_remove: true };
@@ -72,11 +75,15 @@ function answer(world: World, what: string, said: string): unknown {
 }
 
 Given("the team holds anna@example.org in data and bob@example.org in data and docs", async (world: World) => {
-  const { at, asked, stop } = await service((what, said) => {
-    const body = answer(world, what, said);
-    const status = body === undefined ? 404 : body === world.refusal ? 409 : 200;
-    return { status, body: JSON.stringify(body ?? { detail: "config names nobody by that address" }) };
-  }, TOKEN);
+  const { at, asked, stop } = await service(
+    (what, said) => {
+      const body = answer(world, what, said);
+      const status = body === undefined ? 404 : body === world.refusal ? 409 : 200;
+      return { status, body: JSON.stringify(body ?? { detail: "config names nobody by that address" }) };
+    },
+    TOKEN,
+    () => world.wait,
+  );
   world.services = { convergence: at };
   world.asked = asked;
   world.stops.push(stop);
@@ -272,6 +279,35 @@ After(async () => {
   vi.useRealTimers();
 });
 
+const slow = (world: World) => {
+  world.wait = new Promise((go) => (world.go = go));
+  world.stops.unshift(world.go!);
+};
+Given("the engine takes its time", slow);
+Given("the engine takes its time, and now holds carl@example.org too", (world: World) => {
+  slow(world);
+  const carl = { address: "carl@example.org", slug: "carl[at]example[dot]org", sets: ["docs"] };
+  world.people = {
+    ...world.people,
+    people: [...world.people.people, { ...carl, controller: false, switched_off: false }],
+  };
+});
+When("the engine answers", (world: World) => {
+  world.go!();
+  world.wait = undefined;
+});
+
+const reading = (name: string) => screen.getByRole("tab", { name }).querySelector("[data-busy]");
+Then("the tab {string} shows that it is reading", async (_w: World, name: string) => {
+  await waitFor(() => expect(reading(name)).not.toBeNull());
+});
+Then("no tab shows that it is reading", async () => {
+  await waitFor(() => expect(document.querySelector("[data-busy]")).toBeNull());
+});
+Then("there is no row {string}", (_w: World, name: string) =>
+  waitFor(() => expect(screen.queryByRole("link", { name })).toBeNull()),
+);
+
 When("they open the tab {string}", async (world: World, name: string) => {
   await world.user.click(await screen.findByRole("tab", { name }));
 });
@@ -310,7 +346,7 @@ Then("the tab {string} is open", (_w: World, name: string) =>
 
 Then("the tab {string} is disabled, saying {string}", async (_w: World, name: string, why: string) => {
   const tab = await screen.findByRole("tab", { name: new RegExp(`^${name}`) });
-  expect(tab.getAttribute("aria-disabled")).toBe("true");
+  await waitFor(() => expect(tab.getAttribute("aria-disabled")).toBe("true"));
   expect(tab.getAttribute("title")).toContain(why);
 });
 

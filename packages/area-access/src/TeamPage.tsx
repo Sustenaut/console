@@ -1,8 +1,9 @@
-// /access: the team's access. Tabs: Team (the default: who is in which set, as dots, filtered and
-// paged by the engine), State (the converger's last check and the change in flight) and Danger zone
+// /access: the team's access. Tabs: Help (the default: how the page works), Team (who is in which set,
+// as dots, filtered and paged by the engine; also the default when the address has a filter), State (the converger's last check and the change in flight) and Danger zone
 // (invite a person, make or edit a set, each its own tab: for a controller or access-proposer). Each
-// tab's content is drawn only while it is open; the tabs and the filters are the URL's query.
-import { useEffect, useState, type FormEvent } from "react";
+// tab's content is drawn only while it is open; the tabs and the filters are the URL's query. The
+// tabs are there at once: what they show is read meanwhile, all of it when the page opens (fresh.tsx).
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   Button,
   Callout,
@@ -20,31 +21,47 @@ import {
   slugOf,
   type Tone,
 } from "@sustenaut/ui";
+import { Reading, TabName, useFresh, type Fresh, type Kept } from "./fresh";
+import { Help } from "./Help";
 import { changing, ChangeLine, FrozenBanner, frozenSaid, Out, said, SaidCallout, type Said } from "./shared";
 import type { AccessClient, AccessView, Asked, ChangeView, PeoplePage } from "./types";
 
 const TONES: Record<string, Tone> = { ready: "success", missing: "danger", drift: "danger", blocked: "danger" };
 
+const FILTERS = ["name", "domain", "page"];
+
 export function TeamPage({
-  view,
   client,
+  kept,
   query: text,
   onQuery,
   every,
 }: {
-  view: AccessView;
   client: AccessClient;
+  /** What was read before, on this page or on an earlier visit to it. */
+  kept: Kept;
   query: string;
   onQuery: (query: string) => void;
   /** How often the change in flight is asked after, in ms. */
   every: number;
 }) {
   const [query, update] = changing(text, onQuery);
-  const [holder, setHolder] = useState<ChangeView | null>(view.holder ?? null);
-  const mayEdit = Boolean(view.viewer?.may_propose) && !view.problem;
-  const tab = query.get("tab") ?? "team";
-  const shut = tab === "danger" && !mayEdit && !view.problem;
-  // A link to the Danger zone opened without edit rights shows Team: the URL says so too.
+  const asked = new URLSearchParams();
+  for (const key of FILTERS) if (query.get(key)) asked.set(key, query.get(key)!);
+  for (const s of query.getAll("set")) asked.append("set", s);
+  const filters = asked.toString();
+  const team = useFresh(kept, "team", client.team);
+  const people = useFresh(kept, `people?${filters}`, () => client.people(filters));
+  const view = team.it;
+  const [holder, setHolder] = useState<ChangeView | null>(view?.holder ?? null);
+  // A change confirmed here may be newer than an answer that was on its way: that one stays.
+  useEffect(() => setHolder((now) => view?.holder ?? now), [view]);
+  const known = view && !view.problem;
+  const mayEdit = Boolean(known && view.viewer?.may_propose);
+  const first = filters ? "team" : "help";
+  const tab = query.get("tab") ?? first;
+  const shut = tab === "danger" && known && !mayEdit;
+  // A link to the Danger zone opened without edit rights shows the first tab: the URL says so too.
   useEffect(() => {
     if (shut)
       update((q) => {
@@ -52,18 +69,17 @@ export function TeamPage({
         q.delete("action");
       });
   }, [shut]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (view.problem)
-    return (
-      <div className="flex flex-col gap-6">
-        <Callout tone="warning">{view.problem}</Callout>
-      </div>
-    );
+  const read = (draw: (view: AccessView) => ReactNode) => (
+    <Reading of={team}>
+      {(view) => (view.problem ? <Callout tone="warning">{view.problem}</Callout> : draw(view))}
+    </Reading>
+  );
   return (
     <div className="flex flex-col gap-6">
-      <FrozenBanner frozen={view.frozen} />
+      <FrozenBanner frozen={view?.frozen} />
       <Tabs
         label="Team access"
-        value={tab === "danger" && !mayEdit ? "team" : tab}
+        value={shut ? first : tab}
         onChange={(id) =>
           update((q) => {
             q.delete("action");
@@ -71,19 +87,45 @@ export function TeamPage({
           })
         }
         tabs={[
-          { id: "team", label: "Team", content: <Team query={query} update={update} client={client} /> },
+          {
+            id: "help",
+            label: "Help",
+            content: (
+              <div className="flex flex-col gap-4">
+                <SaidCallout said={team.problem ?? null} />
+                <Help />
+              </div>
+            ),
+          },
+          {
+            id: "team",
+            label: <TabName busy={people.busy}>Team</TabName>,
+            content: <Team people={people} query={query} update={update} />,
+          },
           {
             id: "state",
-            label: "State",
-            content: <State view={view} holder={holder} setHolder={setHolder} client={client} every={every} />,
+            label: <TabName busy={team.busy}>State</TabName>,
+            content: read((view) => (
+              <State
+                view={view}
+                holder={holder}
+                ended={(change) => {
+                  setHolder(change);
+                  team.again();
+                  people.again();
+                }}
+                client={client}
+                every={every}
+              />
+            )),
           },
           {
             id: "danger",
-            label: "Danger zone",
+            label: <TabName busy={!view && team.busy}>Danger zone</TabName>,
             icon: <WarningIcon />,
-            disabled: !mayEdit,
-            tip: mayEdit ? undefined : `${view.viewer?.why || "This needs edit rights"}.`,
-            content: (
+            disabled: known && !mayEdit,
+            tip: known && !mayEdit ? `${view.viewer?.why || "This needs edit rights"}.` : undefined,
+            content: read((view) => (
               <DangerZone
                 view={view}
                 holder={holder}
@@ -98,7 +140,7 @@ export function TeamPage({
                   });
                 }}
               />
-            ),
+            )),
           },
         ]}
       />
@@ -108,35 +150,14 @@ export function TeamPage({
 
 /** The Team tab: the filters, the dots, the pages. Each filter change asks the engine again. */
 function Team({
+  people,
   query,
   update,
-  client,
 }: {
+  people: Fresh<PeoplePage>;
   query: URLSearchParams;
   update: (change: (q: URLSearchParams) => void) => void;
-  client: AccessClient;
 }) {
-  const [found, setFound] = useState<PeoplePage | null>(null);
-  const [problem, setProblem] = useState<Said | null>(null);
-  const asked = new URLSearchParams();
-  for (const key of ["name", "domain", "page"]) if (query.get(key)) asked.set(key, query.get(key)!);
-  for (const s of query.getAll("set")) asked.append("set", s);
-  const text = asked.toString();
-  useEffect(() => {
-    let live = true;
-    client
-      .people(text)
-      .then((page) => {
-        if (live) {
-          setFound(page);
-          setProblem(null);
-        }
-      })
-      .catch((e) => live && setProblem(said(e)));
-    return () => {
-      live = false;
-    };
-  }, [text, client]);
   const filter = (key: string, value: string) =>
     update((q) => {
       q.delete("page");
@@ -163,7 +184,7 @@ function Team({
         <Field label="Domain">
           <select value={query.get("domain") ?? ""} onChange={(e) => filter("domain", e.target.value)}>
             <option value="">Any domain</option>
-            {(found?.domains ?? []).map((d) => (
+            {(people.it?.domains ?? []).map((d) => (
               <option key={d}>{d}</option>
             ))}
           </select>
@@ -171,55 +192,56 @@ function Team({
         <FilterMenu
           label="Sets"
           legend="People in every set chosen"
-          options={found?.sets ?? []}
+          options={people.it?.sets ?? []}
           chosen={chosen}
           onToggle={toggle}
         />
       </FilterBar>
-      <SaidCallout said={problem} />
-      {found && (
-        <>
-          <DotMatrix
-            caption="People and the permission sets they are in"
-            columns={found.sets.map((s) => ({
-              key: s,
-              header: s,
-              title: `${s}${found.holds[s]?.length ? `: ${found.holds[s].join(", ")}` : ""}`,
-            }))}
-            rows={found.people.map((p) => ({
-              key: p.address,
-              name: p.address,
-              href: `/access/${p.slug || slugOf(p.address)}`,
-              dots: p.sets,
-              // A controller has every set's permissions without being in the sets: rings, not dots.
-              rings: p.controller ? found.sets : [],
-              tags: (
-                <>
-                  {p.controller && <Tag tone="success">controller</Tag>}
-                  {p.switched_off && <Tag tone="danger">switched off</Tag>}
-                </>
-              ),
-            }))}
-            ringLabel={(s) => `has ${s} as a controller`}
-          />
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="flex flex-wrap items-center gap-4 text-sm text-muted">
-              <span>{found.total} people</span>
-              <span aria-hidden="true" className="flex items-center gap-1.5">
-                <span className="inline-block size-2.5 rounded-full bg-primary" /> in the set
-              </span>
-              <span aria-hidden="true" className="flex items-center gap-1.5">
-                <span className="inline-block size-2.5 rounded-full border-2 border-primary" /> has it as a controller
-              </span>
-            </span>
-            <Pager
-              page={found.page}
-              pages={found.pages}
-              onPage={(n) => update((q) => (n > 1 ? q.set("page", String(n)) : q.delete("page")))}
+      <Reading of={people}>
+        {(found) => (
+          <>
+            <DotMatrix
+              caption="People and the permission sets they are in"
+              columns={found.sets.map((s) => ({
+                key: s,
+                header: s,
+                title: `${s}${found.holds[s]?.length ? `: ${found.holds[s].join(", ")}` : ""}`,
+              }))}
+              rows={found.people.map((p) => ({
+                key: p.address,
+                name: p.address,
+                href: `/access/${p.slug || slugOf(p.address)}`,
+                dots: p.sets,
+                // A controller has every set's permissions without being in the sets: rings, not dots.
+                rings: p.controller ? found.sets : [],
+                tags: (
+                  <>
+                    {p.controller && <Tag tone="success">controller</Tag>}
+                    {p.switched_off && <Tag tone="danger">switched off</Tag>}
+                  </>
+                ),
+              }))}
+              ringLabel={(s) => `has ${s} as a controller`}
             />
-          </div>
-        </>
-      )}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="flex flex-wrap items-center gap-4 text-sm text-muted">
+                <span>{found.total} people</span>
+                <span aria-hidden="true" className="flex items-center gap-1.5">
+                  <span className="inline-block size-2.5 rounded-full bg-primary" /> in the set
+                </span>
+                <span aria-hidden="true" className="flex items-center gap-1.5">
+                  <span className="inline-block size-2.5 rounded-full border-2 border-primary" /> has it as a controller
+                </span>
+              </span>
+              <Pager
+                page={found.page}
+                pages={found.pages}
+                onPage={(n) => update((q) => (n > 1 ? q.set("page", String(n)) : q.delete("page")))}
+              />
+            </div>
+          </>
+        )}
+      </Reading>
     </div>
   );
 }
@@ -228,13 +250,14 @@ function Team({
 function State({
   view,
   holder,
-  setHolder,
+  ended,
   client,
   every,
 }: {
   view: AccessView;
   holder: ChangeView | null;
-  setHolder: (change: ChangeView | null) => void;
+  /** The change in flight has ended: what the page shows is read again. */
+  ended: (change: ChangeView) => void;
   client: AccessClient;
   every: number;
 }) {
@@ -249,7 +272,7 @@ function State({
             client={client}
             every={every}
             mayCancel={Boolean(viewer.may_remove) || viewer.address === holder.by}
-            onEnd={(ended) => setHolder(ended)}
+            onEnd={ended}
           />
         ) : (
           <p className="m-0 text-sm text-muted">

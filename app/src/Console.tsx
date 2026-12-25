@@ -1,7 +1,7 @@
 // The container: who is signed in, the frame, and the page the address names.
-import { offered, type Area, type Me } from "@console/contract";
+import { offered, type Area, type Me, type Service } from "@console/contract";
 import { AccountMenu, ActionSearch, BarPanel, ConsoleFrame, LineIcon } from "@sustenaut/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apps } from "./apps";
 import { navigate, setQuery, useAddress } from "./navigate";
 import { AppPage, AreaPage, Landing, NotFound, ToLookAt } from "./pages";
@@ -98,8 +98,11 @@ function Signed({ areas: all, me, pace }: { areas: Area[]; me: Me; pace?: Pace }
     ...inner,
   ];
   const title = crumbs.at(-1)!.label;
-  const site = me.sites[area?.service ?? ""];
-  const service = useMemo(() => serviceOf(area?.key ?? "", site), [area?.key, site]);
+  // One for each area while the console is open: an area may keep what it read by it.
+  const services = useRef(new Map<string, Service>());
+  const key = area?.key ?? "";
+  if (!services.current.has(key)) services.current.set(key, serviceOf(key, me.sites[area?.service ?? ""]));
+  const service = services.current.get(key)!;
 
   const first = useRef(true);
   useEffect(() => {

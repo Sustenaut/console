@@ -66,7 +66,7 @@ export const ask = ({ method = "GET", path, headers = {}, body: said, ...at }: A
 
 /** A service as the engine is: it answers one person's token alone, and notes what it is asked. */
 export type Answers = (what: string, body: string) => { status: number; body: string };
-export async function service(answer: Answers, token: string) {
+export async function service(answer: Answers, token: string, wait: () => Promise<void> | undefined = () => undefined) {
   const asked: string[] = [];
   const server = createServer(async (req, res) => {
     let said = "";
@@ -76,6 +76,7 @@ export async function service(answer: Answers, token: string) {
     asked.push(said ? `${what} ${said}` : what);
     const known = req.headers.authorization === `Bearer ${token}`;
     const { status, body } = known ? answer(what, said) : { status: 401, body: '{"refused":"bad-signature"}' };
+    await wait();
     res.writeHead(status, { "content-type": "application/json", location: "https://elsewhere.example.org/" }).end(body);
   });
   await new Promise<void>((up) => server.listen(0, "127.0.0.1", up));

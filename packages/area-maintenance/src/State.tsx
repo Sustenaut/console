@@ -48,7 +48,7 @@ function Deploys({ holds }: { holds: Hold[] }) {
       {holds.length > 0 && (
         <>
           <p className="m-0 max-w-prose text-sm text-muted">
-            A restart of the engine would break these. Its deploy waits for them, for 45 minutes at most.
+            A restart of the engine would break these. Its deploy waits for them to end.
           </p>
           <ul aria-label="Deploys are held by" className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
             {holds.map(({ kind, id, state, since }) => (

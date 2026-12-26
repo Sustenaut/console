@@ -45,6 +45,10 @@ export function Help() {
             People can still sign in. It never ends by itself: someone presses Unfreeze.
           </li>
           <li>Only one of them is on at a time, for the whole team.</li>
+          <li>
+            You can cancel either while it starts. What was started ends first and is then undone, so that nothing is
+            left half open.
+          </li>
         </Lines>
       </Panel>
       <Panel eyebrow="Good to know" title="Running a job now">

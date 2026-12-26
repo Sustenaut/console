@@ -30,7 +30,7 @@
     "@console/area-services": "0.0.0",
     "@console/area-workspace": "0.0.0",
     "@console/contract": "0.0.0",
-    "@sustenaut/ui": "github:Sustenaut/ui#v0.1.8",
+    "@sustenaut/ui": "github:Sustenaut/ui#v0.1.9",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.91.0"

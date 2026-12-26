@@ -45,6 +45,7 @@ const piece = (kind: Piece["kind"], more: Partial<Piece> = {}): Piece => ({
   ended_at: null,
   why: "",
   end: kind === "window" ? "" : "unfreeze",
+  cancel: false,
   past: false,
   ...more,
 });
@@ -83,7 +84,15 @@ function answer(world: World, what: string, body: string): { status?: number; bo
   if (method === "POST" && world.no) return { status: 409, body: { refused: world.no } };
   if (method === "POST" && f && /\/(freezes|windows)$/.test(path)) {
     const { reason, minutes: n } = JSON.parse(body) as Terms;
-    f.current = piece(path.endsWith("windows") ? "window" : "freeze", { reason, expected_end: minutes(n) });
+    f.current = piece(path.endsWith("windows") ? "window" : "freeze", {
+      reason,
+      expected_end: minutes(n),
+      cancel: true,
+      end: "",
+      step: "Container started (its pod is Pending)",
+    });
+  } else if (method === "POST" && f && path.endsWith("/f1/cancel")) {
+    Object.assign(f.current!, { cancel: false, step: `Cancelling: ${f.current!.step}` });
   } else if (method === "POST" && f && /\/f1\/(close|unfreeze)$/.test(path)) {
     f.ended = [{ ...f.current!, state: "done", step: "Ended", end: "", ended_at: minutes(0) }, ...f.ended];
     f.current = null;
@@ -191,9 +200,29 @@ When("the slow look has failed", async (world: World) => {
   await new Promise((r) => setTimeout(r, 50)); // its answer has been drawn by now
 });
 
+Given("the engine is opening a window", (world: World) => {
+  world.freezes!.current = piece("window", { cancel: true });
+});
+When("the engine has frozen auth", (world: World) => {
+  Object.assign(world.freezes!.current!, { step: "Frozen until later", end: "unfreeze", cancel: false });
+});
+When("the engine has undone it", (world: World) => {
+  const f = world.freezes!;
+  f.ended = [{ ...f.current!, state: "stopped", step: "Cancelled", ended_at: minutes(0) }, ...f.ended];
+  f.current = null;
+});
+When("the engine could not undo it: {string}", (world: World, why: string) => {
+  Object.assign(world.freezes!.current!, { state: "failed", step: "Not closed", why, end: "close" });
+});
+Then("the dialog says {string}, with a spinner", async (_: World, said: string) => {
+  const dialog = await screen.findByRole("dialog");
+  expect(await within(dialog).findByRole("progressbar", { name: said })).toBeTruthy();
+});
+Then("the dialog is gone", () => waitFor(() => expect(screen.queryByRole("dialog")).toBeNull()));
+
 When("the engine has opened the window", (world: World) => {
   const steps: Piece["steps"] = [{ name: "Open: Verdict read", state: "done", at: minutes(0) }];
-  world.freezes!.current = { ...world.freezes!.current!, step: "Open until later", steps, end: "close" };
+  world.freezes!.current = { ...world.freezes!.current!, step: "Open until later", steps, end: "close", cancel: false };
 });
 When("the engine refuses with {string}", (world: World, no: string) => {
   world.no = no;

@@ -4,7 +4,7 @@ import { changing, type AreaProps } from "@console/contract";
 import { Reading, useFresh } from "@console/contract/fresh";
 import { StartJob, clientOf, going, runAt, withRun, type Run, type Runs } from "@console/jobs";
 import { Button, Callout, Tabs } from "@sustenaut/ui";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Help } from "./Help";
 import { JobList } from "./JobList";
 import { RunList } from "./Runs";
@@ -16,6 +16,13 @@ export function JobsPage({ query: text, onQuery, onGo, service, every }: AreaPro
   const runs = useFresh(service, "runs", client.runs, (it) =>
     it.holds.length || it.operations.some(going) ? every : undefined,
   );
+  // A job may be startable again once a run of one has ended.
+  const open = runs.it?.operations.filter(going).length ?? 0;
+  const before = useRef(open);
+  useEffect(() => {
+    if (open < before.current) jobs.again();
+    before.current = open;
+  }, [open, jobs.again]);
   const answered = (run: Run, all?: Runs) => {
     const now = all ?? runs.it;
     if (now) runs.put(withRun(now, run));
@@ -58,6 +65,7 @@ export function JobsPage({ query: text, onQuery, onGo, service, every }: AreaPro
                         every={every}
                         seen={answered}
                         started={(run) => onGo(runAt(run.id))}
+                        refused={jobs.again}
                       />
                     ) : chosen ? (
                       <p className="m-0">The engine has no such job now.</p>

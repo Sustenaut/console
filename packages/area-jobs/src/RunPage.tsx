@@ -15,6 +15,7 @@ export function RunPage({ id, service, every, onGo, onName }: AreaProps & { id: 
     (it) => (going(it) ? every : undefined),
   );
   const title = run.it?.title;
+  // `onName` is a new function at each drawing; the page is made anew for each path, so the title is enough.
   useEffect(() => {
     if (title) onName(title);
   }, [title]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -1,5 +1,5 @@
 // Times as the reader's own clock says them, and a job's question with what was given in its place.
-import type { Ask, Run, Values } from "./types";
+import type { Ask, Option, Run, Values } from "./types";
 
 export const day = (at: string) =>
   new Date(at).toLocaleString([], {
@@ -19,12 +19,16 @@ export const local = (said: string) => said.replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\
 /** A need's state in words, the same wherever a need is shown. */
 export const needWords = (state: string) => ({ drift: "drifted", unknown: "not known" })[state] ?? state;
 
+/** The options that stand with what was given so far. */
+export const fitting = (options: Option[], values: Values) =>
+  options.filter(({ of = {} }) => Object.entries(of).every(([name, value]) => values[name] === value));
+
 /** `{name}` in the engine's words, as what was given under that name: a choice by its label. */
 export const given = (said: string, asks: Ask[], values: Values) =>
   said.replace(/\{(\w+)\}/g, (_, name: string) => {
     const ask = asks.find((a) => a.name === name);
     const value = String(values[name] ?? "");
-    return (ask?.kind === "choice" && ask.options.find((o) => o.value === value)?.label) || value;
+    return (ask?.kind === "choice" && fitting(ask.options, values).find((o) => o.value === value)?.label) || value;
   });
 
 /** It has not ended, and will move by itself or by a person. */

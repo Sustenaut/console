@@ -100,6 +100,43 @@ Feature: Jobs, inside the console
       And the page says "Ended"
       And there is no button "Close the admin window"
 
+    Scenario: What a job asks next may depend on what was chosen first
+      Given the engine can publish a release of tool or other again, and deploy shop at "a1b2c3d Sell more"
+      When they open "/jobs?tab=start&job=repository.publish-wheel"
+      Then the field "Version" waits for the one above
+      When they choose "tool" as "Of"
+      Then "Version" offers "1.1.0, 1.0.0"
+      When they choose "1.0.0" as "Version"
+      And they choose "other" as "Of"
+      Then the field "Version" still holds "3.0.0"
+      When they choose "tool" as "Of"
+      Then the field "Version" still holds ""
+      When they press "Publish it"
+      Then the page says "Fill this in."
+      When they choose "1.0.0" as "Version"
+      And they press "Publish it"
+      Then the page says "Publish 1.0.0 of tool again?"
+      When they confirm with "Publish it"
+      Then the engine was asked 'POST /console/jobs/repository.publish-wheel/start {"values":{"repository":"Sustenaut/tool","version":"1.0.0"}}'
+
+    Scenario: A refused start shows what there is now
+      Given the engine can publish a release of tool or other again, and deploy shop at "a1b2c3d Sell more"
+      When they open "/jobs?tab=start&job=repository.deploy-again"
+      Then "Commit" offers "a1b2c3d Sell more"
+      When the engine refuses with "Shop's main is at d4e5f6a now, not at a1b2c3d."
+      And main of shop is at "d4e5f6a Sell even more"
+      And they press "Deploy it"
+      And they confirm with "Deploy it"
+      Then the page says "Shop's main is at d4e5f6a now, not at a1b2c3d."
+      And "Commit" offers "d4e5f6a Sell even more"
+
+    Scenario: The form opens up once the run that held it has ended
+      Given the nightly is going
+      When they open "/jobs?tab=start&job=fleet-run.nightly"
+      Then the button "Run it now" waits, saying "A run of nightly is going: wait for it to end."
+      When the nightly has ended
+      Then the button "Run it now" can be pressed
+
     Scenario: Cancelled while it starts, the question stays until the engine has undone it
       When they open "/jobs?tab=start&job=window.open"
       And they type "fix a client" as "Why"

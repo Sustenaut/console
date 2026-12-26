@@ -5,13 +5,16 @@ export type State = "asked" | "waiting" | "running" | "done" | "failed" | "stopp
 /** What was given for each thing a job asks, by its name. */
 export type Values = Record<string, string | number | null>;
 
+export type Option = { value: string; label: string; max: Record<string, number>; of?: Record<string, string> };
+
 type Asked = { name: string; label: string; help: string };
 export type Ask = Asked &
   (
     | {
         kind: "choice";
-        /** An option may lower the `max` of another field. */
-        options: { value: string; label: string; max: Record<string, number> }[];
+        /** An option may lower the `max` of another field, and stands only while the fields it is
+         *  `of` have those values. */
+        options: Option[];
       }
     | { kind: "number"; min: number; max: number; start: number }
     | { kind: "text"; max: number }

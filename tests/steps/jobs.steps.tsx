@@ -197,7 +197,7 @@ Given("the job {string} is blocked: {string}", (world: World, id: string, why: s
   world.jobs.jobs.find((j) => j.id === id)!.blocked = why;
 });
 Given("the nightly is going", (world: World) => {
-  world.jobs.jobs[2].blocked = "A run of nightly is going: wait for it to end.";
+  world.jobs.jobs.find((j) => j.id === "fleet-run.nightly")!.blocked = "A run of nightly is going: wait for it to end.";
   world.runs.operations.unshift(
     nightly(2, {
       step: "Running on GitHub",
@@ -205,6 +205,70 @@ Given("the nightly is going", (world: World) => {
     }),
   );
 });
+When("the nightly has ended", (world: World) => {
+  world.jobs.jobs.find((j) => j.id === "fleet-run.nightly")!.blocked = "";
+  Object.assign(world.runs.operations[0], { state: "done", step: "Done", ended_at: minutes(0) });
+});
+Then("the button {string} can be pressed", (_: World, name: string) =>
+  waitFor(() => expect(screen.getByRole("button", { name }).getAttribute("aria-disabled")).not.toBe("true")),
+);
+
+const choice = (name: string, label: string, options: [string, string, string?][]): Ask => ({
+  name,
+  label,
+  kind: "choice",
+  help: "",
+  options: options.map(([value, said, of]) => ({
+    value,
+    label: said,
+    max: {},
+    ...(of && { of: { repository: of } }),
+  })),
+});
+const [tool, other, shop] = ["Sustenaut/tool", "Sustenaut/other", "Sustenaut/shop shop"];
+const commit = (said: string) => choice("commit", "Commit", [[said.slice(0, 7), said, shop]]);
+Given(
+  "the engine can publish a release of tool or other again, and deploy shop at {string}",
+  (world: World, said: string) => {
+    const more = { care: "changes", cancel: "none" } as const;
+    world.jobs.jobs.push(
+      job("repository.publish-wheel", "Publish a Python release again", {
+        ...more,
+        asks: [
+          choice("repository", "Of", [
+            [other, "other"],
+            [tool, "tool"],
+          ]),
+          choice("version", "Version", [
+            ["3.0.0", "3.0.0", other],
+            ["1.1.0", "1.1.0", tool],
+            ["1.0.0", "1.0.0", tool],
+          ]),
+        ],
+        question: { title: "Publish {version} of {repository} again?", lines: [], note: "", confirm: "Publish it" },
+      }),
+      job("repository.deploy-again", "Deploy a service again", {
+        ...more,
+        asks: [choice("repository", "Of", [[shop, "shop"]]), commit(said)],
+        question: { title: "Deploy {repository} at {commit}?", lines: [], note: "", confirm: "Deploy it" },
+      }),
+    );
+  },
+);
+When("main of shop is at {string}", (world: World, said: string) => {
+  world.jobs.jobs.find((j) => j.id === "repository.deploy-again")!.asks[1] = commit(said);
+});
+Then("the field {string} waits for the one above", async (_: World, label: string) => {
+  const list = await screen.findByLabelText<HTMLSelectElement>(label);
+  expect([list.disabled, list.selectedOptions[0].text]).toEqual([true, "Choose what is above first"]);
+});
+Then("{string} offers {string}", (_: World, label: string, said: string) =>
+  waitFor(() => {
+    const options = [...screen.getByLabelText<HTMLSelectElement>(label).options].filter((o) => o.value);
+    expect(options.map((o) => o.text)).toEqual(names(said));
+  }),
+);
+
 Given("the engine could not close the window: {string}", (world: World, why: string) => {
   const can = [{ do: "close", title: "Close again" }];
   world.runs.operations.unshift(opening("", { state: "failed", step: "Not closed", why, can }));

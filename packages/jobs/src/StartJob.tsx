@@ -2,12 +2,40 @@
 import type { Refused } from "@console/contract";
 import { refusal, RefusedCallout } from "@console/contract/fresh";
 import { ActionForm, Callout, type ActionField } from "@sustenaut/ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import type { Client } from "./client";
 import { Going } from "./Going";
 import { followed } from "./starting";
-import type { Ask, Job, Run, Runs, Values } from "./types";
-import { day, given } from "./words";
+import type { Ask, Job, Option, Run, Runs, Values } from "./types";
+import { day, fitting, given } from "./words";
+
+/** A choice whose options depend on another field. The only one there is stands chosen, as it does when
+ *  the form opens; one that no longer fits is dropped, and the person chooses again. */
+function Depending({
+  value,
+  onChange,
+  options,
+  ...rest
+}: Omit<ComponentProps<"select">, "value" | "onChange"> & {
+  value: string;
+  onChange: (value: string) => void;
+  options: Option[];
+}) {
+  const fits = options.some((o) => o.value === value) ? value : options.length === 1 ? options[0].value : "";
+  useEffect(() => {
+    if (fits !== value) onChange(fits);
+  }, [fits, value, onChange]);
+  return (
+    <select {...rest} aria-required value={fits} disabled={!options.length} onChange={(e) => onChange(e.target.value)}>
+      {!fits && <option value="">{options.length ? "Choose one" : "Choose what is above first"}</option>}
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 /** What a job asks, as the form's fields; a choice made may lower the most another takes. */
 const fieldsOf =
@@ -15,6 +43,14 @@ const fieldsOf =
   (values: Values): ActionField<Values>[] =>
     asks.map(({ name, label, help, ...ask }) => {
       const asked = { name, label, help: help || undefined };
+      if (ask.kind === "choice" && ask.options.some((o) => o.of))
+        return {
+          ...asked,
+          kind: "own",
+          draw: ({ value, onChange }) => (
+            <Depending value={String(value)} onChange={onChange} options={fitting(ask.options, values)} />
+          ),
+        };
       if (ask.kind === "choice") return { ...asked, kind: "choice", options: ask.options };
       if (ask.kind === "text")
         return {
@@ -53,6 +89,7 @@ export function StartJob({
   every,
   seen,
   started,
+  refused,
 }: {
   job: Job;
   /** The runs there are, for the ones of this job that are going. Undefined until they are read. */
@@ -64,6 +101,8 @@ export function StartJob({
   seen: (run: Run, all?: Runs) => void;
   /** It has started: it stands, runs, or ended already. */
   started: (run: Run) => void;
+  /** It would not start: what the job offers may have changed. */
+  refused: () => void;
 }) {
   const [problem, setProblem] = useState<Refused>();
   const [starting, setStarting] = useState<Run | true>();
@@ -135,7 +174,10 @@ export function StartJob({
             : undefined
         }
         onSubmit={go}
-        onRefused={(e) => setProblem(refusal(e))}
+        onRefused={(e) => {
+          setProblem(refusal(e));
+          refused();
+        }}
       />
     </>
   );

@@ -4,6 +4,7 @@ import { refusal, RefusedCallout } from "@console/contract/fresh";
 import { ActionForm, Callout, type ActionField } from "@sustenaut/ui";
 import { useEffect, useRef, useState } from "react";
 import type { Client } from "./client";
+import { Going } from "./Going";
 import { followed } from "./starting";
 import type { Ask, Job, Run, Runs, Values } from "./types";
 import { day, given } from "./words";
@@ -47,12 +48,15 @@ export function When({ job }: { job: Job }) {
 
 export function StartJob({
   job,
+  runs,
   client,
   every,
   seen,
   started,
 }: {
   job: Job;
+  /** The runs there are, for the ones of this job that are going. Undefined until they are read. */
+  runs?: Run[];
   client: Client;
   /** How long between two looks at what is starting, in milliseconds. */
   every: number;
@@ -95,7 +99,15 @@ export function StartJob({
   return (
     <>
       <When job={job} />
-      {job.blocked && !starting && <Callout tone="warning">{job.blocked}</Callout>}
+      {!starting &&
+        (job.blocked ? (
+          <Callout tone="warning">
+            {job.blocked}
+            <Going job={job.id} runs={runs} />
+          </Callout>
+        ) : (
+          <Going job={job.id} runs={runs} />
+        ))}
       <RefusedCallout problem={problem} />
       {cancelled && (
         <div role="status">

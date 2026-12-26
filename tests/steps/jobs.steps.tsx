@@ -198,7 +198,12 @@ Given("the job {string} is blocked: {string}", (world: World, id: string, why: s
 });
 Given("the nightly is going", (world: World) => {
   world.jobs.jobs[2].blocked = "A run of nightly is going: wait for it to end.";
-  world.runs.operations.unshift(nightly(2, { step: "Running on GitHub" }));
+  world.runs.operations.unshift(
+    nightly(2, {
+      step: "Running on GitHub",
+      journal: "https://github.com/Sustenaut/release-controlplane/actions/runs/7",
+    }),
+  );
 });
 Given("the engine could not close the window: {string}", (world: World, why: string) => {
   const can = [{ do: "close", title: "Close again" }];

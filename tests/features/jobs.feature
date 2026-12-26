@@ -179,7 +179,8 @@ Feature: Jobs, inside the console
     Scenario Outline: One that is going already leads to its run, from <page>
       Given the nightly is going
       When they open "<page>"
-      And they follow "Fleet run nightly"
+      Then the link "See it on GitHub" goes to "https://github.com/Sustenaut/release-controlplane/actions/runs/7" in a new tab
+      When they follow "Fleet run nightly"
       Then the address is "/jobs/runs/fleet-run:nightly-2"
       And the page says "Running on GitHub"
 

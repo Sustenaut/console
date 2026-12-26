@@ -40,3 +40,6 @@ export const about = (run: Run) =>
   ]
     .filter(Boolean)
     .join(" ");
+
+/** Whether it runs on GitHub, where its `journal` is then its page. */
+export const onGitHub = (run: Run) => run.journal.startsWith("https://github.com/");

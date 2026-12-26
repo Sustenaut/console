@@ -1,7 +1,9 @@
-// The runs of a job that have not ended, each a link to where it is seen step by step.
+// The runs of a job that have not ended, each with a link to its own page, and to GitHub when it
+// runs there.
+import { OutLink } from "@sustenaut/ui";
 import { runAt } from "./client";
 import type { Run } from "./types";
-import { going, local } from "./words";
+import { going, local, onGitHub } from "./words";
 
 export function Going({ job, runs = [] }: { job: string; runs?: Run[] }) {
   const now = runs.filter((r) => r.action === job && going(r));
@@ -15,6 +17,11 @@ export function Going({ job, runs = [] }: { job: string; runs?: Run[] }) {
             {r.title}
           </a>
           . {local(r.step)}
+          {onGitHub(r) && (
+            <>
+              . <OutLink href={r.journal}>See it on GitHub</OutLink>
+            </>
+          )}
         </li>
       ))}
     </ul>

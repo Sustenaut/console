@@ -176,6 +176,18 @@ Feature: Jobs, inside the console
       Then the page says "Admin window of auth is on."
       And the button "Freeze" waits, saying "Admin window of auth is on."
 
+    Scenario Outline: One that is going already leads to its run, from <page>
+      Given the nightly is going
+      When they open "<page>"
+      And they follow "Fleet run nightly"
+      Then the address is "/jobs/runs/fleet-run:nightly-2"
+      And the page says "Running on GitHub"
+
+      Examples:
+        | page                                  |
+        | /jobs?tab=start                       |
+        | /jobs?tab=start&job=fleet-run.nightly |
+
     Scenario Outline: The form names what is wrong and asks the engine nothing
       When they open "/jobs?tab=start&job=window.open"
       And they type "<minutes>" as "Minutes"

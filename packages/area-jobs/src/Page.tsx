@@ -2,7 +2,7 @@
 // there at once: what they show is read meanwhile, and looked at again while something moves.
 import { changing, type AreaProps } from "@console/contract";
 import { Reading, useFresh } from "@console/contract/fresh";
-import { StartJob, clientOf, going, runAt, withRun, type Run, type Runs } from "@console/jobs";
+import { Going, StartJob, clientOf, going, runAt, withRun, type Run, type Runs } from "@console/jobs";
 import { Button, Callout, Tabs } from "@sustenaut/ui";
 import { useMemo } from "react";
 import { Help } from "./Help";
@@ -49,6 +49,7 @@ export function JobsPage({ query: text, onQuery, onGo, service, every }: AreaPro
                         <Button onClick={() => set("job", "")}>All jobs</Button>
                       </span>
                     )}
+                    <Going job={chosen} runs={runs.it?.operations} />
                     {job ? (
                       <StartJob
                         key={job.id}
@@ -63,6 +64,7 @@ export function JobsPage({ query: text, onQuery, onGo, service, every }: AreaPro
                     ) : (
                       <JobList
                         jobs={found.jobs}
+                        runs={runs.it?.operations}
                         said={query.get("find") ?? ""}
                         onSay={(said) => set("find", said)}
                         onOpen={(id) => set("job", id)}

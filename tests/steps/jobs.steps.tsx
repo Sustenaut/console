@@ -196,6 +196,10 @@ Given("the engine says of the jobs {string}", (world: World, said: string) => {
 Given("the job {string} is blocked: {string}", (world: World, id: string, why: string) => {
   world.jobs.jobs.find((j) => j.id === id)!.blocked = why;
 });
+Given("the nightly is going", (world: World) => {
+  world.jobs.jobs[2].blocked = "A run of nightly is going: wait for it to end.";
+  world.runs.operations.unshift(nightly(2, { step: "Running on GitHub" }));
+});
 Given("the engine could not close the window: {string}", (world: World, why: string) => {
   const can = [{ do: "close", title: "Close again" }];
   world.runs.operations.unshift(opening("", { state: "failed", step: "Not closed", why, can }));

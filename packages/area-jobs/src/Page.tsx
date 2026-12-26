@@ -53,6 +53,7 @@ export function JobsPage({ query: text, onQuery, onGo, service, every }: AreaPro
                       <StartJob
                         key={job.id}
                         job={job}
+                        runs={runs.it?.operations}
                         client={client}
                         every={every}
                         seen={answered}
@@ -63,6 +64,7 @@ export function JobsPage({ query: text, onQuery, onGo, service, every }: AreaPro
                     ) : (
                       <JobList
                         jobs={found.jobs}
+                        runs={runs.it?.operations}
                         said={query.get("find") ?? ""}
                         onSay={(said) => set("find", said)}
                         onOpen={(id) => set("job", id)}

@@ -1,6 +1,6 @@
 // The Start tab's list: every job a person can start now. The engine says what there is, so a new
 // job needs no change here.
-import { When, type Job } from "@console/jobs";
+import { Going, When, type Job, type Run } from "@console/jobs";
 import { Button, Field, FilterBar, LaunchTile, Tag, inputClass } from "@sustenaut/ui";
 
 const found = (job: Job, said: string) =>
@@ -11,11 +11,14 @@ const found = (job: Job, said: string) =>
 
 export function JobList({
   jobs,
+  runs,
   said,
   onSay,
   onOpen,
 }: {
   jobs: Job[];
+  /** Undefined until they are read. */
+  runs?: Run[];
   /** What the list is filtered by. */
   said: string;
   onSay: (said: string) => void;
@@ -46,6 +49,7 @@ export function JobList({
                   </span>
                 )}
                 <When job={job} />
+                <Going job={job.id} runs={runs} />
               </span>
             }
             action={

@@ -2,6 +2,7 @@
 // what a run says, is the service's; nothing here knows any one job.
 export * from "./client";
 export { EndedRun, EndedRuns } from "./EndedRun";
+export { Going } from "./Going";
 export { OneRun } from "./OneRun";
 export { StartJob, When } from "./StartJob";
 export type * from "./types";

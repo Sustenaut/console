@@ -38,7 +38,7 @@ const operation = (id: string, title: string, more: Record<string, unknown> = {}
   ended_at: null,
   why: "",
   journal: "/freezes",
-  retry: null,
+  can: [],
   ...more,
 });
 
@@ -65,7 +65,7 @@ Given("the engine could not close an admin window", (world: World) =>
       step: "Not closed",
       why: "the API server said 403",
       reason: "",
-      retry: { action: "window.close", href: "/freezes/f1/close" },
+      can: [{ do: "close", title: "Close again" }],
     }),
   ),
 );

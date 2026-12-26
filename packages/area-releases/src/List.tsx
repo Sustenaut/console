@@ -48,7 +48,7 @@ function Next({ found, children }: { found: Packages; children: React.ReactNode 
   return (
     <Panel title="What goes next">
       <div className="flex flex-col gap-4">
-        {waiting.every((p) => p.by_hand) && (
+        {found.packages.length > 0 && !found.problem && waiting.every((p) => p.by_hand) && (
           <p className="m-0">{waiting.length ? "What waits is released by hand." : "Every change is released."}</p>
         )}
         {waiting.some((p) => p.wave) && (
@@ -68,9 +68,9 @@ function Next({ found, children }: { found: Packages; children: React.ReactNode 
 
 export function PackageList({ service, jobs, every, query: text, onQuery, onGo }: AreaProps) {
   const client = useMemo(() => clientOf(service), [service]);
-  const of = useJobs(jobs, every);
   const [query, update] = changing(text, onQuery);
-  const all = useFresh(service, "all", client.all);
+  const all = useFresh(service, "all", client.all, (it) => (it.problem ? every : undefined));
+  const of = useJobs(jobs, every, all.again);
   const find = query.get("find") ?? "";
   const show = query.get("show") ?? "";
   const set = (name: string, value: string) =>
@@ -89,7 +89,7 @@ export function PackageList({ service, jobs, every, query: text, onQuery, onGo }
           <>
             {found.problem && (
               <Callout tone="warning">
-                {found.problem} Until that is put right, nobody can say which wave takes what.
+                {found.problem} Until every package is read, nobody can say which wave takes what.
               </Callout>
             )}
             <Next found={found}>

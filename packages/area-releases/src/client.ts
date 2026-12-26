@@ -35,6 +35,7 @@ export const count = (n: number) => `${n} change${n === 1 ? "" : "s"} wait${n ==
 export function goes({ by_hand, wave, after }: Package, problem: string): string {
   if (by_hand) return "Released by hand";
   if (wave === 1) return "Goes in the next wave";
-  if (wave) return `Goes in wave ${wave}, after ${listed(after)}`;
-  return problem ? "Nobody can say which wave yet" : `Goes in no wave: it and ${listed(after)} wait for each other`;
+  if (wave) return `Goes in wave ${wave}${after.length ? `, after ${listed(after)}` : ""}`;
+  if (problem) return "Nobody can say which wave yet";
+  return `Goes in no wave: it comes after ${listed(after)}, and packages there wait for each other`;
 }

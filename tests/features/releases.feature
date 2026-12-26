@@ -49,15 +49,30 @@ Feature: Releases, inside the console
       Then the page says "Sustenaut/tool could not be read"
       And the package "shop" says "Nobody can say which wave yet"
 
+    Scenario: Nothing is called released while a package can't be read
+      Given everything is released
+      And the engine could not read tool
+      When they open "/releases"
+      Then the page says "Sustenaut/tool could not be read"
+      And the page does not say "Every change is released."
+      When the engine has read tool
+      Then the page says "Every change is released."
+
+    Scenario: A wave holds only so many packages
+      Given the next wave is full without tool
+      When they open "/releases"
+      Then the package "tool" says "Goes in wave 2."
+
     Scenario: Packages that wait for each other
       Given base and tool wait for each other
       When they open "/releases"
-      Then the package "base" says "Goes in no wave: it and tool wait for each other"
+      Then the package "base" says "Goes in no wave: it comes after tool, and packages there wait for each other"
 
     Scenario: The engine has read no package
       Given the engine has read no package
       When they open "/releases"
       Then the page says "The engine has read no package yet."
+      And the page does not say "Every change is released."
 
   Rule: Starting the next wave
 
@@ -76,6 +91,13 @@ Feature: Releases, inside the console
       Given the wave of tool waits for approval
       When they open "/releases"
       Then the page says "Waits for approval on GitHub"
+
+    Scenario: What waits is read again when a wave ends
+      Given the wave of tool waits for approval
+      When they open "/releases"
+      Then the package "tool" says "2 changes wait"
+      When the wave ends, and tool is released
+      Then the package "tool" says "Nothing waits"
 
   Rule: One package
 

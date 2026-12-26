@@ -24,9 +24,9 @@ function Changes({ label, of }: { label: string; of: Change[] }) {
 
 export function OnePackage({ name, service, jobs, every, query: text, onQuery, onGo }: AreaProps & { name: string }) {
   const client = useMemo(() => clientOf(service), [service]);
-  const of = useJobs(jobs, every);
   const [query, update] = changing(text, onQuery);
-  const all = useFresh(service, "all", client.all);
+  const all = useFresh(service, "all", client.all, (it) => (it.problem ? every : undefined));
+  const of = useJobs(jobs, every, all.again);
   return (
     <Reading of={all} what="this package">
       {(found) => {

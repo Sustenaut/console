@@ -7,8 +7,9 @@ import { clientOf, withRun } from "./client";
 import type { Run, Runs } from "./types";
 import { going } from "./words";
 
-/** `every` is how long between two looks while something moves, in milliseconds. */
-export function useJobs(service: Service, every: number) {
+/** `every` is how long between two looks while something moves, in milliseconds; `ended` is called when
+ *  a run ended, to read again what it may have changed. */
+export function useJobs(service: Service, every: number, ended?: () => void) {
   const client = useMemo(() => clientOf(service), [service]);
   const jobs = useFresh(service, "jobs", client.jobs);
   const runs = useFresh(service, "runs", client.runs, (it) =>
@@ -17,9 +18,12 @@ export function useJobs(service: Service, every: number) {
   const open = runs.it?.operations.filter(going).length ?? 0;
   const before = useRef(open);
   useEffect(() => {
-    if (open < before.current) jobs.again();
+    if (open < before.current) {
+      jobs.again();
+      ended?.();
+    }
     before.current = open;
-  }, [open, jobs.again]);
+  }, [open, jobs.again, ended]);
   /** Takes what a button answered about one run, or about them all. */
   const answered = (run: Run, all?: Runs) => {
     const now = all ?? runs.it;

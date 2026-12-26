@@ -2,7 +2,7 @@
 // engine's own /console/releases and /console/jobs paths do.
 import type { Job, Run } from "@console/jobs";
 import { screen, waitFor, within } from "@testing-library/react";
-import { Given, Then } from "quickpickle";
+import { Given, Then, When } from "quickpickle";
 import { expect } from "vitest";
 import type { Package, Packages } from "../../packages/area-releases/src/client";
 import { names, service } from "./serving";
@@ -166,6 +166,16 @@ Given("everything is released", (world: World) => {
 Given("the engine could not read tool", (world: World) => {
   world.found.problem = "Sustenaut/tool could not be read (RuntimeError).";
   for (const p of world.found.packages) Object.assign(p, { wave: null, after: [] });
+});
+When("the engine has read tool", (world: World) => {
+  world.found.problem = "";
+});
+Given("the next wave is full without tool", (world: World) => {
+  Object.assign(of(world, "tool"), { wave: 2 });
+});
+When("the wave ends, and tool is released", (world: World) => {
+  Object.assign(world.runs[0], { state: "done", step: "Done", ended_at: now() });
+  Object.assign(of(world, "tool"), { version: "1.1.0", waits: [], wave: null });
 });
 Given("base and tool wait for each other", (world: World) => {
   Object.assign(of(world, "base"), { wave: null, after: ["tool"] });

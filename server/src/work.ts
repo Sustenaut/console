@@ -40,7 +40,7 @@ function read(o: Said, from: string): Work {
     expectedEnd: text(o.expected_end),
     endedAt: text(o.ended_at),
     why: text(o.why),
-    again: Boolean(o.retry),
+    again: o.state === "failed" && Array.isArray(o.can) && o.can.length > 0,
     href: to.origin === from || GITHUB_RUN.test(to.href) ? to.href : from,
   };
 }

@@ -24,7 +24,7 @@
     "@console/area-access": "0.0.0",
     "@console/area-approvals": "0.0.0",
     "@console/area-health": "0.0.0",
-    "@console/area-maintenance": "0.0.0",
+    "@console/area-jobs": "0.0.0",
     "@console/area-releases": "0.0.0",
     "@console/area-repositories": "0.0.0",
     "@console/area-services": "0.0.0",

@@ -72,7 +72,7 @@ function Look({ work: w }: { work: Work }) {
       : w.state === "waiting"
         ? "Approve on GitHub"
         : "See the run";
-  const inside = !github && Object.hasOwn(apps, w.area) ? apps[w.area].work : undefined;
+  const inside = (!github || w.again) && Object.hasOwn(apps, w.area) ? apps[w.area].work?.(w.id) : undefined;
   if (!inside)
     return (
       <OutLink href={w.href} variant="action" className="min-h-control">

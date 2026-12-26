@@ -2,11 +2,11 @@
 import { access } from "@console/area-access";
 import { approvals } from "@console/area-approvals";
 import { health } from "@console/area-health";
-import { maintenance } from "@console/area-maintenance";
+import { jobs } from "@console/area-jobs";
 import { releases } from "@console/area-releases";
 import { repositories } from "@console/area-repositories";
 import { services } from "@console/area-services";
 import { workspace } from "@console/area-workspace";
 import type { Area } from "@console/contract";
 
-export const areas: Area[] = [approvals, services, releases, repositories, health, maintenance, access, workspace];
+export const areas: Area[] = [jobs, approvals, services, releases, repositories, health, access, workspace];

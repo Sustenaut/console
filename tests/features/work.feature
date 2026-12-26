@@ -19,13 +19,13 @@ Feature: What runs, wherever it was started
 
     Examples:
       | page      | area        |
-      | /         | maintenance |
+      | /         | jobs        |
       | /services | services    |
 
   Scenario: An area drawn in the console shows its own work step by step
     Given the engine is opening an admin window
     When they open "/"
-    Then the link "Details" goes to "/maintenance?tab=state"
+    Then the link "Details" goes to "/jobs/runs/window:f1"
 
   Scenario: Another area's work leads to the service's own site
     Given the engine is opening an admin window
@@ -43,7 +43,7 @@ Feature: What runs, wherever it was started
     When they open "/"
     Then the work "Admin window of auth" is "failed" at "Not closed"
     And the work says "the API server said 403"
-    And the link "Try again" goes to "/maintenance?tab=state"
+    And the link "Try again" goes to "/jobs/runs/window:f1"
 
   Scenario: Work that ended stays for a day
     Given the engine ended a freeze 1 hour ago

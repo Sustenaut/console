@@ -28,6 +28,8 @@ export type AreaProps = {
   query: string;
   /** Writes the query in the address in place, so that Back leaves the page. */
   onQuery: (query: string) => void;
+  /** Opens another page of the console, as its links do. */
+  onGo: (href: string) => void;
   service: Service;
   /** How often to ask after something that moves, in milliseconds. */
   every: number;
@@ -48,7 +50,7 @@ export type AreaApp = {
   /** What a page below the area's address adds to the breadcrumbs; the last one is its heading. */
   crumbs: (path: string) => { label: string; href?: string }[];
   Page: (props: AreaProps) => ReactNode;
-  /** The address where the area shows what runs there, step by step. The landing page's work leads
-   *  there; without it, to the service's own site. */
-  work?: string;
+  /** The address where the area shows one piece of work, by its id, step by step. The landing page's
+   *  work leads there; without it, to the service's own site. */
+  work?: (id: string) => string;
 };

@@ -13,7 +13,7 @@ export * from "./app";
 export type ActionPage = { site?: string; path: string };
 
 export type Action = {
-  /** Unique in the console and never reused: `<area>.<what>`, e.g. "maintenance.window". */
+  /** Unique in the console and never reused: `<area>.<what>`, e.g. "jobs.window". */
   id: string;
   /** What the person wants to do, as they would say it: "Open an admin window". */
   title: string;

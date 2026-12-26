@@ -1,0 +1,223 @@
+// Releases inside the console, from the browser to the engine: a stand-in engine that does what the
+// engine's own /console/releases and /console/jobs paths do.
+import type { Job, Run } from "@console/jobs";
+import { screen, waitFor, within } from "@testing-library/react";
+import { Given, Then } from "quickpickle";
+import { expect } from "vitest";
+import type { Package, Packages } from "../../packages/area-releases/src/client";
+import { names, service } from "./serving";
+
+type World = {
+  headers?: Record<string, string>;
+  services: Record<string, string>;
+  stops: (() => void)[];
+  asked: string[];
+  found: Packages;
+  runs: Run[];
+};
+
+const ME = "dana@example.org";
+const PUBLISH = "repository.publish-wheel";
+const at = (name: string) => `Sustenaut/${name}`;
+const now = () => new Date().toISOString();
+
+const pack = (name: string, more: Partial<Package> = {}): Package => ({
+  name,
+  repository: at(name),
+  version: "1.0.0",
+  waits: [],
+  internal: [],
+  by_hand: false,
+  wave: null,
+  after: [],
+  jobs: [],
+  ...more,
+});
+const waits = (...changes: string[]) =>
+  changes.map((said) => {
+    const [category, change] = said.split(": ");
+    return { category, change };
+  });
+
+const run = (id: string, title: string, more: Partial<Run>): Run => ({
+  id,
+  about: [],
+  kind: id.split(":")[0],
+  area: "releases",
+  action: "",
+  title,
+  state: "running",
+  step: "",
+  steps: [],
+  by: ME,
+  reason: "",
+  since: now(),
+  expected_end: null,
+  ended_at: null,
+  why: "",
+  note: "",
+  journal: "https://github.com/Sustenaut/controlplane/actions/runs/7",
+  can: [],
+  plan: null,
+  decided: null,
+  ...more,
+});
+
+const job = (id: string, title: string, more: Partial<Job>): Job => ({
+  id,
+  title,
+  help: "What it does.",
+  words: [],
+  area: "releases",
+  care: "changes",
+  cancel: "none",
+  when: "",
+  next: "",
+  blocked: "",
+  asks: [],
+  question: { title: "", lines: [], note: "", confirm: "" },
+  ...more,
+});
+const option = (value: string, label: string, of?: string) => ({
+  value,
+  label,
+  max: {},
+  ...(of ? { of: { repository: of } } : {}),
+});
+const jobs = [
+  job("fleet-run.wave", "Run wave now", {
+    question: { title: "Run wave now?", lines: ["It starts the workflow."], note: "", confirm: "Run it now" },
+  }),
+  job(PUBLISH, "Publish a Python release again", {
+    asks: [
+      {
+        name: "repository",
+        kind: "choice",
+        label: "Of",
+        help: "",
+        options: [option(at("rest"), "rest"), option(at("tool"), "tool")],
+      },
+      {
+        name: "version",
+        kind: "choice",
+        label: "Version",
+        help: "",
+        options: [
+          option("3.0.0", "3.0.0", at("rest")),
+          option("1.0.0", "1.0.0", at("tool")),
+          option("0.9.0", "0.9.0", at("tool")),
+        ],
+      },
+    ],
+    question: { title: "Publish {version} of {repository} again?", lines: [], note: "", confirm: "Publish it" },
+  }),
+];
+
+function answer(world: World, what: string): unknown {
+  const [method, path] = what.split(/[ ?]/);
+  if (path === "/console/operations") return { format: "operations/1", operations: world.runs };
+  if (path === "/console/releases") return world.found;
+  if (path === "/console/jobs") return { jobs, problem: "" };
+  if (path === "/console/jobs/runs") return { operations: world.runs, holds: [] };
+  if (method === "POST" && path === "/console/jobs/fleet-run.wave/start")
+    world.runs.unshift(run("fleet-run:wave-1", "Fleet run wave", { action: "fleet-run.wave", area: "jobs" }));
+  const it = world.runs.find((r) => method === "POST" || path === `/console/jobs/runs/${r.id}`);
+  return it && { run: it };
+}
+
+Given("base, tool and shop wait to be released, and rest does not", async (world: World) => {
+  world.found = {
+    problem: "",
+    jobs: ["fleet-run.wave"],
+    packages: [
+      pack("base", { waits: waits("fixed: One bug less"), wave: 1 }),
+      pack("rest"),
+      pack("shop", { version: "", waits: waits("added: Carts"), wave: 2, after: ["base", "tool"] }),
+      pack("tool", {
+        waits: waits("added: Say hello with `hi`", "fixed: One bug less"),
+        wave: 1,
+        jobs: [{ id: PUBLISH, values: { repository: at("tool") } }],
+      }),
+    ],
+  };
+  world.runs = [];
+  const token = "dana.access.token";
+  const {
+    at: engine,
+    asked,
+    stop,
+  } = await service((what) => {
+    const body = answer(world, what);
+    return { status: body ? 200 : 404, body: JSON.stringify(body ?? {}) };
+  }, token);
+  Object.assign(world, { services: { convergence: engine }, asked });
+  world.stops.push(stop);
+  world.headers = {
+    "x-forwarded-email": ME,
+    "x-forwarded-groups": "convergence",
+    "x-forwarded-access-token": token,
+  };
+});
+const of = (world: World, name: string) => world.found.packages.find((p) => p.name === name)!;
+
+Given("everything is released", (world: World) => {
+  world.found.packages = [pack("base"), pack("tool")];
+});
+Given("the engine could not read tool", (world: World) => {
+  world.found.problem = "Sustenaut/tool could not be read (RuntimeError).";
+  for (const p of world.found.packages) Object.assign(p, { wave: null, after: [] });
+});
+Given("base and tool wait for each other", (world: World) => {
+  Object.assign(of(world, "base"), { wave: null, after: ["tool"] });
+  Object.assign(of(world, "tool"), { wave: null, after: ["base"] });
+});
+Given("tool and rest have internal changes too", (world: World) => {
+  for (const name of ["tool", "rest"]) of(world, name).internal = waits("internal: Newer tools");
+});
+Given("core and cli are packages of one repository, and core has a change", (world: World) => {
+  const one = { repository: at("several"), by_hand: true };
+  const jobs = [{ id: PUBLISH, values: { repository: at("several") } }];
+  world.found.packages = [pack("cli", { ...one, jobs }), pack("core", { ...one, waits: waits("added: Four") })];
+  world.runs = [
+    run("repository-job:p3", "Publish 1.0.0 of several again", {
+      state: "done",
+      step: "Done",
+      ended_at: now(),
+      action: PUBLISH,
+      about: [at("several")],
+    }),
+  ];
+});
+Given("the engine has read no package", (world: World) => {
+  world.found.packages = [];
+});
+Given("the wave of tool waits for approval", (world: World) => {
+  const ended = { state: "done" as const, step: "Done", ended_at: now(), action: PUBLISH, about: [at("tool")] };
+  world.runs = [
+    run("wave:w1", "Release wave of 1 package", {
+      state: "waiting",
+      step: "Waits for approval on GitHub",
+      action: "wave.start",
+      about: ["tool"],
+    }),
+    run("repository-job:p1", "Publish 1.0.0 of tool again", ended),
+    run("repository-job:p2", "Publish 1.0.0 of base again", { ...ended, about: [at("base")] }),
+  ];
+});
+
+const items = (list: string) => within(screen.getByRole("list", { name: list })).getAllByRole("listitem");
+Then("the waves to come are {string}", (_: World, said: string) =>
+  waitFor(() => expect(items("Waves to come").map((li) => li.textContent)).toEqual(said.split("; "))),
+);
+Then("the packages shown are {string}", (_: World, said: string) =>
+  waitFor(() => expect(items("Packages").map((li) => within(li).getByRole("link").textContent)).toEqual(names(said))),
+);
+Then("the package {string} says {string}", async (_: World, name: string, said: string) => {
+  const row = (await screen.findByRole("link", { name })).closest("li");
+  await waitFor(() => expect(row?.textContent).toContain(said));
+});
+Then("the {string} are {string}", (_: World, list: string, said: string) =>
+  waitFor(() =>
+    expect(items(list).map((li) => [...li.children].map((c) => c.textContent).join(": "))).toEqual(names(said)),
+  ),
+);

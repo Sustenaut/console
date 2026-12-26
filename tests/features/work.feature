@@ -20,7 +20,7 @@ Feature: What runs, wherever it was started
     Examples:
       | page      | area        |
       | /         | jobs        |
-      | /releases | releases    |
+      | /repositories | repositories |
 
   Scenario: An area drawn in the console shows its own work step by step
     Given the engine is opening an admin window
@@ -29,13 +29,13 @@ Feature: What runs, wherever it was started
 
   Scenario: Another area's work leads to the service's own site
     Given the engine is opening an admin window
-    And the engine says it belongs to "releases"
+    And the engine says it belongs to "repositories"
     When they open "/"
     Then the work's link "Details" goes to "/freezes" on the engine, in a new tab
 
   Scenario: Another area's page leaves it out
     Given the engine is opening an admin window
-    When they open "/releases"
+    When they open "/repositories"
     Then no other area's work is shown
 
   Scenario: Work that failed says why, and where to try again
@@ -100,17 +100,18 @@ Feature: What runs, wherever it was started
     When they open "/"
     Then the work says "What runs could not be read from the console's server"
 
-  Scenario Outline: A release wave leads to its run on GitHub: <state>
-    Given the engine has a release wave "<state>" at "<step>"
+  Scenario: A release wave that waits leads to its approval on GitHub
+    Given the engine has a release wave "waiting" at "Waits for approval on GitHub"
     When they open "/"
-    Then the work "Release wave of 2 packages" is "<state>" at "<step>"
+    Then the work "Release wave of 2 packages" is "waiting" at "Waits for approval on GitHub"
     And the work says "left out: its main moved, so the next wave plans it again"
-    And the work's link "<link>" goes to its run on GitHub, in a new tab
+    And the work's link "Approve on GitHub" goes to its run on GitHub, in a new tab
 
-    Examples:
-      | state   | step                           | link              |
-      | waiting | Waits for approval on GitHub   | Approve on GitHub |
-      | running | Approved by Schryer: releasing | See the run       |
+  Scenario: A release wave that runs leads to its page here
+    Given the engine has a release wave "running" at "Approved by Schryer: releasing"
+    When they open "/"
+    Then the work "Release wave of 2 packages" is "running" at "Approved by Schryer: releasing"
+    And the link "Details" goes to "/jobs/runs/wave:w1"
 
   Scenario: Work that waits for a person is not read again and again
     Given the engine has a release wave "waiting" at "Waits for approval on GitHub"
@@ -120,6 +121,6 @@ Feature: What runs, wherever it was started
 
   Scenario: A link out of the service leads to the service itself
     Given the engine's work links to "https://elsewhere.example.org/x"
-    And the engine says it belongs to "releases"
+    And the engine says it belongs to "repositories"
     When they open "/"
     Then the work's link "Details" goes to "/" on the engine, in a new tab

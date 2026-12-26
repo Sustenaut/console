@@ -1,0 +1,140 @@
+// /releases: what goes in the next waves, and every package, those that wait first.
+import { changing, type AreaProps } from "@console/contract";
+import { Reading, useFresh } from "@console/contract/fresh";
+import { OneRun, going, runAt, useJobs } from "@console/jobs";
+import { Callout, Field, FilterBar, Panel, inputClass } from "@sustenaut/ui";
+import { useMemo } from "react";
+import { clientOf, count, goes, listed, pageOf, type Package, type Packages } from "./client";
+import { Start } from "./Start";
+
+function Row({ of: p, problem }: { of: Package; problem: string }) {
+  return (
+    <li className="relative flex flex-col gap-1 rounded-panel border border-rule bg-surface px-5 py-4 hover:outline-2 hover:outline-accent">
+      <span className="flex flex-wrap items-baseline gap-x-3">
+        {/* The whole row leads to the package. */}
+        <a className="font-bold text-ink after:absolute after:inset-0" href={pageOf(p.name)}>
+          {p.name}
+        </a>
+        <span className="text-sm text-muted">{p.version || "Not released yet"}</span>
+      </span>
+      {p.waits.length ? (
+        <span className="text-sm">
+          <strong>{count(p.waits.length)}</strong>. {goes(p, problem)}.
+        </span>
+      ) : (
+        <span className="text-sm text-muted">Nothing waits</span>
+      )}
+    </li>
+  );
+}
+
+/** The packages of each wave to come. */
+function Waves({ packages }: { packages: Package[] }) {
+  const waves: string[][] = [];
+  for (const p of packages) if (p.wave) (waves[p.wave - 1] ??= []).push(p.name);
+  return (
+    <ol aria-label="Waves to come" className="m-0 flex list-none flex-col gap-1 p-0">
+      {waves.map((names, n) => (
+        <li key={n}>
+          <strong>{n ? `Wave ${n + 1}` : "Next wave"}</strong>: {listed(names)}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Next({ found, children }: { found: Packages; children: React.ReactNode }) {
+  const waiting = found.packages.filter((p) => p.waits.length);
+  return (
+    <Panel title="What goes next">
+      <div className="flex flex-col gap-4">
+        {waiting.every((p) => p.by_hand) && (
+          <p className="m-0">{waiting.length ? "What waits is released by hand." : "Every change is released."}</p>
+        )}
+        {waiting.some((p) => p.wave) && (
+          <>
+            <Waves packages={waiting} />
+            <p className="m-0 text-sm text-muted">
+              This is a forecast. A wave looks again when it starts, and leaves out a package that is not ready, or
+              whose release failed twice in the last day.
+            </p>
+          </>
+        )}
+        {children}
+      </div>
+    </Panel>
+  );
+}
+
+export function PackageList({ service, jobs, every, query: text, onQuery, onGo }: AreaProps) {
+  const client = useMemo(() => clientOf(service), [service]);
+  const of = useJobs(jobs, every);
+  const [query, update] = changing(text, onQuery);
+  const all = useFresh(service, "all", client.all);
+  const find = query.get("find") ?? "";
+  const show = query.get("show") ?? "";
+  const set = (name: string, value: string) =>
+    update((q) => {
+      if (value) q.set(name, value);
+      else q.delete(name);
+    });
+  const now = of.runs.it?.operations.filter((r) => r.area === "releases" && going(r)) ?? [];
+  return (
+    <Reading of={all} what="the packages">
+      {(found) => {
+        const shown = found.packages
+          .filter((p) => p.name.toLowerCase().includes(find.trim().toLowerCase()) && (!show || p.waits.length))
+          .sort((a, b) => (a.wave ?? 99) - (b.wave ?? 99) || b.waits.length - a.waits.length);
+        return (
+          <>
+            {found.problem && (
+              <Callout tone="warning">
+                {found.problem} Until that is put right, nobody can say which wave takes what.
+              </Callout>
+            )}
+            <Next found={found}>
+              <Start
+                offers={found.jobs.map((id) => ({ id, values: {} }))}
+                of={of}
+                every={every}
+                chosen={query.get("job") ?? ""}
+                onChoose={(id) => set("job", id)}
+                onGo={onGo}
+              />
+            </Next>
+            {now.map((run) => (
+              <OneRun key={run.id} run={run} client={of.client} href={runAt(run.id)} answered={of.answered} />
+            ))}
+            <FilterBar label="Filter the packages">
+              <Field label="Find a package">
+                <input
+                  type="search"
+                  className={inputClass}
+                  value={find}
+                  onChange={(e) => set("find", e.target.value)}
+                />
+              </Field>
+              <Field label="Show">
+                <select className={inputClass} value={show} onChange={(e) => set("show", e.target.value)}>
+                  <option value="">All</option>
+                  <option value="waiting">Those with something to release</option>
+                </select>
+              </Field>
+            </FilterBar>
+            {shown.length === 0 ? (
+              <p className="m-0 text-muted">
+                {found.packages.length ? "No package like that." : "The engine has read no package yet."}
+              </p>
+            ) : (
+              <ul aria-label="Packages" className="m-0 flex list-none flex-col gap-3 p-0">
+                {shown.map((p) => (
+                  <Row key={p.name} of={p} problem={found.problem} />
+                ))}
+              </ul>
+            )}
+          </>
+        );
+      }}
+    </Reading>
+  );
+}

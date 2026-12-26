@@ -32,7 +32,8 @@ export async function followed(
 ): Promise<Freezes> {
   const id = now.current?.id;
   let cancelled = false;
-  while (watched()) {
+  // A Cancel is sent even when the person has just left.
+  while (watched() || (signal.aborted && !cancelled)) {
     const piece = now.current?.id === id ? now.current : null;
     if (!piece) break;
     if (signal.aborted && !cancelled) {

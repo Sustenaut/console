@@ -85,8 +85,9 @@ export function DangerZone({
       const first = await ask(terms);
       seen(first);
       await followed(first, client, { signal, every, seen, watched: () => here.current });
+      if (!here.current) return;
       if (signal.aborted) setCancelled(`${first.current?.title ?? "It"} was cancelled. Nothing is open or frozen.`);
-      else if (here.current) started();
+      else started();
     } finally {
       setStarting(false);
     }

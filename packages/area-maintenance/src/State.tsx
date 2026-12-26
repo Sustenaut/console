@@ -1,5 +1,5 @@
 // The State tab: the freeze or admin window that is on, with each step of the Job that opens or
-// closes it, what holds the engine's deploys, and the ones that ended.
+// closes it and a Cancel while it starts, what holds the engine's deploys, and the ones that ended.
 import { refusal, RefusedCallout } from "@console/contract/fresh";
 import type { Refused } from "@console/contract";
 import { Button, OperationStatus, Panel, PausedNotice, Tag } from "@sustenaut/ui";
@@ -76,11 +76,11 @@ export function State({
 }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Refused>();
-  const end = async (piece: Piece) => {
+  const press = async (ask: (piece: Piece) => Promise<Freezes>, piece: Piece) => {
     setBusy(true);
     setProblem(undefined);
     try {
-      answered(await client.end(piece));
+      answered(await ask(piece));
     } catch (e) {
       setProblem(refusal(e));
     } finally {
@@ -100,10 +100,16 @@ export function State({
               step: current.end && current.state === "running" ? undefined : current.step,
               steps: current.steps.map((s) => ({ ...s, at: clock(s.at) })),
               detail: `By ${current.by}, ${day(current.since)}: ${current.reason}`,
-              action: current.end && (
-                <Button variant="primary" disabled={busy} onClick={() => void end(current)}>
+              action: current.end ? (
+                <Button variant="primary" disabled={busy} onClick={() => void press(client.end, current)}>
                   {endWords(current)}
                 </Button>
+              ) : (
+                current.cancel && (
+                  <Button disabled={busy} onClick={() => void press(client.cancel, current)}>
+                    Cancel
+                  </Button>
+                )
               ),
             }}
           />
@@ -128,7 +134,9 @@ export function State({
             {ended.map((c) => (
               <li key={c.id} className="flex flex-col gap-0.5">
                 <span className="flex flex-wrap items-center gap-2">
-                  <Tag tone={c.state === "failed" ? "danger" : "success"}>{c.step}</Tag>
+                  <Tag tone={c.state === "failed" ? "danger" : c.state === "stopped" ? "neutral" : "success"}>
+                    {c.step}
+                  </Tag>
                   <span className="font-semibold">{c.title}</span>
                   <span className="text-sm text-muted">
                     {day(c.since)}, by {c.by}

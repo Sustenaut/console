@@ -1,10 +1,12 @@
 // The Danger zone: open an admin window (the default), or freeze account changes, one tab each. Both
-// ask before they go on, and lead to the State tab, which shows each step.
+// ask before they go on. The question stays, with a spinner and Cancel, until it is open or frozen;
+// the State tab then shows it.
 import type { Refused } from "@console/contract";
 import { refusal, RefusedCallout } from "@console/contract/fresh";
 import { ActionForm, Callout, Tabs, type ActionField } from "@sustenaut/ui";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Client } from "./client";
+import { followed } from "./starting";
 import type { Declared, Freezes, Terms } from "./types";
 
 const USUAL = 15; // minutes
@@ -12,18 +14,34 @@ const USUAL = 15; // minutes
 export function DangerZone({
   found: { declared, current },
   client,
+  every,
+  seen,
   action,
   onAction,
   started,
 }: {
   found: Freezes;
   client: Client;
+  /** How long between two looks at what is starting, in milliseconds. */
+  every: number;
+  /** A newer answer came. */
+  seen: (now: Freezes) => void;
   /** The open tab: "window" or "freeze" (the URL's `action`). */
   action: string;
   onAction: (id: string) => void;
-  started: (now: Freezes) => void;
+  /** It is open or frozen, or it ended before it was. */
+  started: () => void;
 }) {
   const [problem, setProblem] = useState<Refused>();
+  const [starting, setStarting] = useState(false);
+  const [cancelled, setCancelled] = useState("");
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const windows = declared.filter((d) => d.window);
   const form = (offered: Declared[], none: string) => {
     const of = (repository: string) => offered.find((d) => d.repository === repository);
@@ -32,11 +50,12 @@ export function DangerZone({
     return {
       key: offered.map((d) => d.repository).join(), // its start values are read once
       start: { repository: only?.repository ?? "", minutes: Math.min(USUAL, most("")), reason: "" },
-      blocked: current
-        ? `${current.title} is on. End it first, or wait until it ends.`
-        : offered.length
-          ? undefined
-          : none,
+      blocked:
+        current && !starting
+          ? `${current.title} is on. End it first, or wait until it ends.`
+          : offered.length
+            ? undefined
+            : none,
       fields:
         (help: { minutes: string; reason: string }) =>
         (now: Terms): ActionField<Terms>[] => [
@@ -58,10 +77,22 @@ export function DangerZone({
     };
   };
   const onRefused = (e: unknown) => setProblem(refusal(e));
-  const go = (ask: (terms: Terms) => Promise<Freezes>) => async (terms: Terms) => {
+  const go = (ask: (terms: Terms) => Promise<Freezes>) => async (terms: Terms, signal: AbortSignal) => {
     setProblem(undefined);
-    started(await ask(terms));
+    setCancelled("");
+    setStarting(true);
+    try {
+      const first = await ask(terms);
+      seen(first);
+      await followed(first, client, { signal, every, seen, watched: () => here.current });
+      if (signal.aborted) setCancelled(`${first.current?.title ?? "It"} was cancelled. Nothing is open or frozen.`);
+      else if (here.current) started();
+    } finally {
+      setStarting(false);
+    }
   };
+  /** Beside the spinner: how far the engine is with it. */
+  const doing = (starting && current?.step) || "Asking the engine to start";
   const reason = "One line, kept in the journal beside your address, so that the team knows what is going on.";
   const window = form(windows, "No state repository declares an admin tunnel.");
   const freeze = form(declared, "No state repository declares a freeze.");
@@ -70,6 +101,11 @@ export function DangerZone({
     <>
       {open && <Callout tone="warning">{open}</Callout>}
       <RefusedCallout problem={problem} />
+      {cancelled && (
+        <div role="status">
+          <Callout>{cancelled}</Callout>
+        </div>
+      )}
       <Tabs
         label="Danger zone actions"
         value={action}
@@ -97,6 +133,8 @@ export function DangerZone({
                     `The journal says why: ${reason}`,
                   ],
                   confirm: "Open the window",
+                  doing,
+                  stopping: "Cancelling. What was started ends first, then the window is closed",
                 })}
                 onSubmit={go(client.window)}
                 onRefused={onRefused}
@@ -130,6 +168,8 @@ export function DangerZone({
                     ],
                     note: "Start no deploy of it from a laptop meanwhile: that would open the admin tunnel again.",
                     confirm: `Freeze ${d.what}`,
+                    doing,
+                    stopping: "Cancelling. What was started ends first, then it is unfrozen",
                   };
                 }}
                 onSubmit={go(client.freeze)}

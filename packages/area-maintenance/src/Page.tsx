@@ -77,10 +77,9 @@ export function MaintenancePage({ query: text, onQuery, service, every }: AreaPr
                   client={client}
                   action={query.get("action") ?? "window"}
                   onAction={(id) => update((q) => q.set("action", id))}
-                  started={(now) => {
-                    freezes.put(now);
-                    show("state");
-                  }}
+                  every={every}
+                  seen={freezes.put}
+                  started={() => show("state")}
                 />
               )}
             </Reading>

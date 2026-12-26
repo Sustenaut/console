@@ -72,16 +72,70 @@ Feature: Maintenance, inside the console
       And the page says "The journal says why: fix a client"
       When they confirm with "Open the window"
       Then the engine was asked 'POST /console/maintenance/windows {"repository":"Sustenaut/auth","minutes":10,"reason":"fix a client"}'
-      And the tab "State" is open
-      And the step "Open: Container started" is "running", saying "its pod is Pending"
-      And there is no button "Close the admin window"
+      And the dialog says "Container started (its pod is Pending)", with a spinner
       When the engine has opened the window
-      Then the page says "The admin tunnel of auth is open until"
+      Then the dialog is gone
+      And the tab "State" is open
+      And the page says "The admin tunnel of auth is open until"
       And the step "Open: Verdict read" is "done"
       When they press "Close the admin window"
       Then the engine was asked "POST /console/maintenance/windows/f1/close {}"
       And the page says "Nothing is frozen, and no admin window is open"
       And the page says "Admin window of auth"
+
+    Scenario: Cancelled while it opens, the question stays until the engine has closed it
+      When they open "/maintenance?tab=danger"
+      And they type "10" as "Minutes"
+      And they type "fix a client" as "Why"
+      And they press "Open the window"
+      And they confirm with "Open the window"
+      Then the dialog says "Container started (its pod is Pending)", with a spinner
+      When they confirm with "Cancel"
+      Then the engine was asked "POST /console/maintenance/windows/f1/cancel {}"
+      And the dialog says "Cancelling. What was started ends first, then the window is closed", with a spinner
+      When the engine has undone it
+      Then the dialog is gone
+      And the page says "Admin window of auth was cancelled. Nothing is open or frozen."
+      And the tab "Danger zone" is open
+      And the field "Why" still holds "fix a client"
+
+    Scenario: One that was cancelled but could not be closed says so
+      When they open "/maintenance?tab=danger"
+      And they type "fix a client" as "Why"
+      And they press "Open the window"
+      And they confirm with "Open the window"
+      And they confirm with "Cancel"
+      Then the engine was asked "POST /console/maintenance/windows/f1/cancel {}"
+      When the engine could not undo it: "the API server said 403"
+      Then the dialog is gone
+      And the page says "Admin window of auth was cancelled, but it could not be undone."
+      And the page says "the API server said 403"
+
+    Scenario: A look that fails while it opens is made again; one after a cancel is said
+      When they open "/maintenance?tab=danger"
+      And they type "fix a client" as "Why"
+      And they press "Open the window"
+      And they confirm with "Open the window"
+      Then the dialog says "Container started (its pod is Pending)", with a spinner
+      Given the next look fails, and is slow to
+      When the slow look has failed
+      Then the dialog says "Container started (its pod is Pending)", with a spinner
+      When they confirm with "Cancel"
+      Then the dialog is gone
+      And the page says "The answer was 500"
+
+    Scenario: One that is opening is seen in State too, step by step, and cancelled there
+      Given the engine is opening a window
+      When they open "/maintenance?tab=state"
+      Then the step "Open: Container started" is "running", saying "its pod is Pending"
+      And there is no button "Close the admin window"
+      When they press "Cancel"
+      Then the engine was asked "POST /console/maintenance/windows/f1/cancel {}"
+      And the page says "Cancelling: Open: Container started"
+      And there is no button "Cancel"
+      When the engine has undone it
+      Then the page says "Nothing is frozen, and no admin window is open"
+      And the page says "Cancelled"
 
     Scenario: One that could not be closed says why, and is closed again
       Given the engine could not close the window: "the API server said 403"
@@ -115,7 +169,8 @@ Feature: Maintenance, inside the console
       And the page says "After 1 minute, auth turns red until someone presses Unfreeze."
       When they confirm with "Freeze auth"
       Then the engine was asked 'POST /console/maintenance/freezes {"repository":"Sustenaut/auth","minutes":1,"reason":"switch"}'
-      And the page says "auth is frozen: accounts, clients and permissions can't change."
+      When the engine has frozen auth
+      Then the page says "auth is frozen: accounts, clients and permissions can't change."
       When they open the tab "Danger zone"
       Then the page says "Freeze of auth is on. End it first, or wait until it ends."
       When they open the tab "State"

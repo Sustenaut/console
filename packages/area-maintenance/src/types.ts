@@ -22,6 +22,8 @@ export type Piece = {
   why: string;
   /** What ends it now; "" while nothing may. */
   end: "close" | "unfreeze" | "";
+  /** It is still being opened or frozen, and may be cancelled. */
+  cancel: boolean;
   /** It ran over its end. */
   past: boolean;
 };

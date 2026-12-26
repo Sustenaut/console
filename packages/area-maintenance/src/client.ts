@@ -9,6 +9,7 @@ export const clientOf = ({ get, post }: Service) => ({
   freeze: (terms: Terms) => post<Freezes>("/freezes", terms),
   window: (terms: Terms) => post<Freezes>("/windows", terms),
   end: ({ kind, ref, end }: Piece) => post<Freezes>(`/${kind}s/${ref}/${end}`, {}),
+  cancel: ({ kind, ref }: Piece) => post<Freezes>(`/${kind}s/${ref}/cancel`, {}),
   fleet: () => get<FleetRuns>("/fleet-runs"),
   run: (name: string) => post<FleetRuns>(`/fleet-runs/${name}/run`, {}),
 });

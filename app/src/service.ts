@@ -10,7 +10,8 @@ async function call<T>(at: string, init?: RequestInit): Promise<T> {
   });
   if (answer.status === 401) throw new Refused("Your sign-in has ended. Load the page again to sign in.");
   const body = (await answer.json().catch(() => ({}))) as T & Said;
-  if (!answer.ok) throw new Refused(body.refused ?? body.detail ?? `The answer was ${answer.status}`, body.lines);
+  if (!answer.ok)
+    throw new Refused(body.refused ?? body.detail ?? `The answer was ${answer.status}`, body.lines, answer.status);
   return body;
 }
 

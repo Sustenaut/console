@@ -105,7 +105,7 @@ function answer(world: World, what: string, body: string): { status?: number; bo
     if (world.stumbles) return { status: 500, body: "no" };
     if (path === ROOT) return { body: world.jobs };
     if (path === `${ROOT}/runs`) return { body: world.runs };
-    const one = operations.find((r) => path === `${ROOT}/runs/${r.id}`);
+    const one = operations.find((r) => [r.id, r.begun_by?.id].some((id) => path === `${ROOT}/runs/${id}`));
     return one ? { body: { run: one } } : { status: 404, body: { refused: "There is no such run" } };
   }
   if (world.no) return { status: 409, body: { refused: world.no } };
@@ -229,6 +229,22 @@ Given("the engine has a wave that waits for approval", (world: World) => {
       journal: "https://github.com/o/r/actions/runs/9",
     }),
   );
+});
+
+Given("a wave begun from here waits for approval", (world: World) => {
+  const begun_by = { id: "fleet-run:wave-1", action: "fleet-run.wave" };
+  world.jobs.jobs.push(
+    job("fleet-run.wave", "Run wave now", { blocked: "A run of wave is going: wait for it to end." }),
+  );
+  world.runs.operations.unshift(
+    run("wave:w1", "Release wave of 2 packages", { action: "wave.start", state: "waiting", begun_by }),
+  );
+});
+When("the engine forgets its runs", (world: World) => {
+  world.runs.operations.length = 0;
+});
+Then("the whole name {string} shows over the last breadcrumb", (_: World, name: string) => {
+  expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByTitle(name).textContent).toBe(name);
 });
 
 Given("a wave and its release are under way", (world: World) => {

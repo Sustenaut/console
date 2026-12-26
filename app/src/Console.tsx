@@ -78,7 +78,10 @@ function Signed({ areas: all, me, pace }: { areas: Area[]; me: Me; pace?: Pace }
     ...(area ? [{ label: area.label, href: area.href }] : path === "/" ? [] : [{ label: "No such page" }]),
     ...inner,
   ];
-  const title = crumbs.at(-1)!.label;
+  // A page may say what it is called once it has read that.
+  const [named, setNamed] = useState({ path: "", name: "" });
+  const title = named.path === path ? named.name : crumbs.at(-1)!.label;
+  const under = inner.at(-1)?.about;
   // One for each area while the console is open: an area may keep what it read by it.
   const services = useRef(new Map<string, Service>());
   const serviceFor = ({ key, service = "" }: Pick<Area, "key" | "service">) => {
@@ -89,6 +92,8 @@ function Signed({ areas: all, me, pace }: { areas: Area[]; me: Me; pace?: Pace }
   const first = useRef(true);
   useEffect(() => {
     document.title = path === "/" ? BRAND : `${title} · ${BRAND}`;
+  }, [path, title]);
+  useEffect(() => {
     // A page load puts the reader at the top of the new page; so does this.
     if (!first.current) {
       sidebar.followed();
@@ -101,7 +106,17 @@ function Signed({ areas: all, me, pace }: { areas: Area[]; me: Me; pace?: Pace }
   return (
     <ConsoleFrame
       brand={{ href: "/", label: `${BRAND}, to the landing page`, mark: <Mark /> }}
-      crumbs={crumbs}
+      crumbs={[
+        ...crumbs.slice(0, -1),
+        {
+          // A long name is cut here; the heading has all of it.
+          label: (
+            <span title={title} className="inline-block max-w-[min(20rem,100%)] truncate align-bottom">
+              {title}
+            </span>
+          ),
+        },
+      ]}
       areas={areas.map(({ key, label, href, icon }) => ({ key, label, href, icon, current: href === area?.href }))}
       sidebar={sidebar.mode}
       onSidebar={sidebar.set}
@@ -140,13 +155,14 @@ function Signed({ areas: all, me, pace }: { areas: Area[]; me: Me; pace?: Pace }
       {path === "/" ? (
         <Landing areas={areas} running={running} />
       ) : area && app ? (
-        <AppPage title={title} about={below ? undefined : area.about}>
+        <AppPage title={title} about={below ? under && <span className="text-sm break-all">{under}</span> : area.about}>
           <app.Page
             key={path}
             path={below}
             query={query}
             onQuery={setQuery}
             onGo={navigate}
+            onName={(name) => setNamed({ path, name })}
             service={serviceFor(area)}
             jobs={serviceFor(jobs)}
             every={pace?.(true) ?? 3000}

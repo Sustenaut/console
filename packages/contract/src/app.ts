@@ -6,9 +6,12 @@ import type { ReactNode } from "react";
 export class Refused extends Error {
   /** What it said besides, a line each. */
   lines: string[];
-  constructor(message: string, lines: string[] = []) {
+  /** The status it answered with, when it answered: 404 for what it does not have. */
+  status?: number;
+  constructor(message: string, lines: string[] = [], status?: number) {
     super(message);
     this.lines = lines;
+    this.status = status;
   }
 }
 
@@ -30,6 +33,9 @@ export type AreaProps = {
   onQuery: (query: string) => void;
   /** Opens another page of the console, as its links do. */
   onGo: (href: string) => void;
+  /** What this page is called, for one that knows it only once it is read: its heading and the last
+   *  of the breadcrumbs, in place of what `crumbs` said. */
+  onName: (name: string) => void;
   service: Service;
   /** The service that starts jobs and keeps their runs, for what the area shows of them. */
   jobs: Service;
@@ -49,8 +55,9 @@ export function changing(query: string, onQuery: (query: string) => void) {
 }
 
 export type AreaApp = {
-  /** What a page below the area's address adds to the breadcrumbs; the last one is its heading. */
-  crumbs: (path: string) => { label: string; href?: string }[];
+  /** What a page below the area's address adds to the breadcrumbs; the last one is its heading, with
+   *  its `about` small below that. */
+  crumbs: (path: string) => { label: string; href?: string; about?: string }[];
   Page: (props: AreaProps) => ReactNode;
   /** The address where the area shows one piece of work, by its id, step by step. The landing page's
    *  work leads there; without it, to the service's own site. */

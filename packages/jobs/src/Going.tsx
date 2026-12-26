@@ -6,7 +6,7 @@ import type { Run } from "./types";
 import { going, local, onGitHub } from "./words";
 
 export function Going({ job, runs = [] }: { job: string; runs?: Run[] }) {
-  const now = runs.filter((r) => r.action === job && going(r));
+  const now = runs.filter((r) => (r.action === job || r.begun_by?.action === job) && going(r));
   if (now.length === 0) return null;
   return (
     <ul aria-label="Going now" className="m-0 flex list-none flex-col gap-1 p-0 text-sm">

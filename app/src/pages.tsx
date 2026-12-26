@@ -82,7 +82,7 @@ export function Landing({ areas, running }: { areas: OfferedArea[]; running?: Ru
 }
 
 /** An area drawn by its own app: the console gives the heading, the app everything under it. */
-export function AppPage({ title, about, children }: { title: string; about?: string; children: ReactNode }) {
+export function AppPage({ title, about, children }: { title: string; about?: ReactNode; children: ReactNode }) {
   return (
     <>
       <PageHeading title={title} lede={about} />

@@ -65,6 +65,9 @@ export type Run = {
   area: string;
   /** The id of the job that it is a run of. */
   action: string;
+  /** The run that began it, which this one took the place of: a release wave's fleet run. Its address
+   *  shows this one. */
+  begun_by?: { id: string; action: string } | null;
   title: string;
   state: State;
   step: string;

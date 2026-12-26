@@ -282,11 +282,36 @@ Feature: Jobs, inside the console
       When they open "/jobs?tab=runs"
       Then the page says "None yet."
 
+    Scenario: A run's page is called what the run is, with its id below
+      When they open "/jobs/runs/fleet-run:nightly-1"
+      Then the page is headed "Fleet run nightly"
+      And the page says "fleet-run:nightly-1"
+      And the breadcrumbs are "Home, Jobs, Runs, Fleet run nightly"
+      And the whole name "Fleet run nightly" shows over the last breadcrumb
+
+    Scenario: A job that began a release wave leads to the wave
+      Given a wave begun from here waits for approval
+      When they open "/jobs?tab=start"
+      And they follow "Release wave of 2 packages"
+      Then the address is "/jobs/runs/wave:w1"
+
+    Scenario: The address of the fleet run that began a wave shows the wave
+      Given a wave begun from here waits for approval
+      When they open "/jobs/runs/fleet-run:wave-1"
+      Then the page is headed "Release wave of 2 packages"
+
+    Scenario: A run that the engine forgets while it is watched is no longer said to go
+      Given the nightly is going
+      When they open "/jobs/runs/fleet-run:nightly-2"
+      Then the page says "Running on GitHub"
+      When the engine forgets its runs
+      Then the page says "The engine does not have this run."
+      And the page does not say "Running on GitHub"
+
     Scenario: A run the engine no longer lists
       When they open "/jobs/runs/window:old"
-      Then the page says "There is no such run"
-      And the page says "It may be too long ago."
-      And the link "See the runs the engine lists" goes to "/jobs?tab=runs"
+      Then the page says "The engine does not have this run."
+      And the link "See the runs the engine has" goes to "/jobs?tab=runs"
 
     Scenario: What holds the engine's deploys is said, until it ends
       Given a wave and its release are under way

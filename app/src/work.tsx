@@ -61,18 +61,21 @@ function about(w: Work): string {
   return going(w) && w.expectedEnd ? `${started} Ends by ${day(w.expectedEnd)}.` : started;
 }
 
-/** To where the work is shown step by step, and acted on: its run on GitHub, its area's page here,
- *  once the area has moved in, or the service's own site. */
+/** To where the work is shown step by step, and acted on: its own page here, once its area has moved
+ *  in (that page leads on to GitHub), else its run on GitHub or the service's own site. */
 function Look({ work: w }: { work: Work }) {
   const github = w.href.startsWith("https://github.com/");
+  const inside = Object.hasOwn(apps, w.area) ? apps[w.area].work?.(w.id) : undefined;
+  const waits = w.state === "waiting";
   const words = w.again
     ? "Try again"
-    : !github
-      ? "Details"
-      : w.state === "waiting"
+    : inside || !github
+      ? waits
+        ? "Decide"
+        : "Details"
+      : waits
         ? "Approve on GitHub"
         : "See the run";
-  const inside = (!github || w.again) && Object.hasOwn(apps, w.area) ? apps[w.area].work?.(w.id) : undefined;
   if (!inside)
     return (
       <OutLink href={w.href} variant="action" className="min-h-control">

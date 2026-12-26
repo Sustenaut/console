@@ -103,15 +103,15 @@ const crossings = (world: World, name: string, allowed: string[]) =>
     .filter(([, from]) => !allowed.includes(from) && !(from.startsWith("./") && !from.includes("..")))
     .map(([file, from]) => `${name}/src/${file} imports ${from}`);
 When("the packages' imports are read", (world: World) => {
-  const read = new Map([...packages, "contract"].map((p) => [p, importsOf(p)]));
+  const read = new Map([...packages, "contract", "jobs"].map((p) => [p, importsOf(p)]));
   world.imports = (name) => read.get(name)!;
 });
 Then("every area package imports only {string}", (world: World, allowed: string) => {
   expect(packages.length).toBeGreaterThan(0);
   expect(packages.flatMap((p) => crossings(world, p, names(allowed)))).toEqual([]);
 });
-Then("the contract package imports only {string}", (world: World, allowed: string) => {
-  expect(crossings(world, "contract", names(allowed))).toEqual([]);
+Then("the {word} package imports only {string}", (world: World, name: string, allowed: string) => {
+  expect(crossings(world, name, names(allowed))).toEqual([]);
 });
 Then("every area package is in the console", () => {
   expect(areas.map((a) => `area-${a.key}`).sort()).toEqual(packages.sort());

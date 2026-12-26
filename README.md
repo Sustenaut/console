@@ -16,7 +16,8 @@ console what needs a person, the console says where to look and never that all i
 | Path | What |
 |---|---|
 | `packages/contract/` | What an area says about itself (`Area`, `Action`), what one with pages of its own gives and is given (`AreaApp`), and what the console works out for one person (`offered`): the sidebar, the search, the landing page and each area's page all come from that one list. `fresh.tsx` shows what was read before while it is read again. |
-| `packages/area-*/` | One package for each area: its name, what can be done there, which roles may, and where; and, once it has moved in, its pages (`area-access/src/app.tsx`). An area imports the contract, `@sustenaut/ui` and React, and never another area or the app; `tests/features/areas.feature` fails when one does. |
+| `packages/jobs/` | A service's jobs and their runs, as every area draws them: starting one, its plan, its steps and what may be done with it. An area is a filter over these. |
+| `packages/area-*/` | One package for each area: its name, what can be done there, which roles may, and where; and, once it has moved in, its pages (`area-access/src/app.tsx`). An area imports the contract, `packages/jobs`, `@sustenaut/ui` and React, and never another area or the app; `tests/features/areas.feature` fails when one does. |
 | `app/` | The container in the browser: who is signed in, the frame ([`@sustenaut/ui`](https://github.com/Sustenaut/ui)'s `ConsoleFrame`), the addresses and the pages. Dark mode follows the device until the person presses the switch beside the bell; their browser keeps that (`src/theme.ts`). |
 | `server/` | `node:http`, no framework, nothing kept: the built page, `GET /api/me` (who the sign-in proxy signed in, and this instance's sites), `GET /api/operations` (what runs), `/api/<area>/…` (what an area's own pages ask of its service) and `/healthz`. |
 | `k8s/` | The console behind its own oauth2-proxy. |

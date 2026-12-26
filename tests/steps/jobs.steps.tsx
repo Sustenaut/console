@@ -4,7 +4,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import { Given, Then, When } from "quickpickle";
 import { expect } from "vitest";
-import type { Ask, Job, Jobs, Run, Runs } from "../../packages/area-jobs/src/types";
+import type { Ask, Job, Jobs, Run, Runs } from "@console/jobs";
 import { names, service } from "./serving";
 
 type World = {
@@ -30,6 +30,7 @@ const minutes = (n: number) => new Date(Date.now() + n * 60_000).toISOString();
 
 const run = (id: string, title: string, more: Partial<Run> = {}): Run => ({
   id,
+  about: ["Sustenaut/auth"],
   kind: id.split(":")[0],
   area: "jobs",
   action: "window.open",
@@ -102,7 +103,10 @@ function answer(world: World, what: string, body: string): { status?: number; bo
   if (path === "/console/operations") return { body: { format: "operations/1", operations: [] } };
   if (method === "GET") {
     if (world.stumbles) return { status: 500, body: "no" };
-    return path === ROOT ? { body: world.jobs } : path === `${ROOT}/runs` ? { body: world.runs } : undefined;
+    if (path === ROOT) return { body: world.jobs };
+    if (path === `${ROOT}/runs`) return { body: world.runs };
+    const one = operations.find((r) => path === `${ROOT}/runs/${r.id}`);
+    return one ? { body: { run: one } } : { status: 404, body: { refused: "There is no such run" } };
   }
   if (world.no) return { status: 409, body: { refused: world.no } };
   const begun = (it: Run) => {

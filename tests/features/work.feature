@@ -3,7 +3,7 @@ Feature: What runs, wherever it was started
   shows it on the landing page and beside the actions of its area, step by step.
 
   Background:
-    Given "dana@example.org" holds the roles "convergence"
+    Given "dana@example.org" holds the roles "convergence, release"
 
   Scenario Outline: Work under way is shown where the person is, and moves on by itself
     Given the engine is opening an admin window
@@ -20,7 +20,7 @@ Feature: What runs, wherever it was started
     Examples:
       | page      | area        |
       | /         | jobs        |
-      | /services | services    |
+      | /releases | releases    |
 
   Scenario: An area drawn in the console shows its own work step by step
     Given the engine is opening an admin window
@@ -29,13 +29,13 @@ Feature: What runs, wherever it was started
 
   Scenario: Another area's work leads to the service's own site
     Given the engine is opening an admin window
-    And the engine says it belongs to "services"
+    And the engine says it belongs to "releases"
     When they open "/"
     Then the work's link "Details" goes to "/freezes" on the engine, in a new tab
 
   Scenario: Another area's page leaves it out
     Given the engine is opening an admin window
-    When they open "/services"
+    When they open "/releases"
     Then no other area's work is shown
 
   Scenario: Work that failed says why, and where to try again
@@ -120,6 +120,6 @@ Feature: What runs, wherever it was started
 
   Scenario: A link out of the service leads to the service itself
     Given the engine's work links to "https://elsewhere.example.org/x"
-    And the engine says it belongs to "services"
+    And the engine says it belongs to "releases"
     When they open "/"
     Then the work's link "Details" goes to "/" on the engine, in a new tab

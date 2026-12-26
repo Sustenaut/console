@@ -31,6 +31,8 @@ export type AreaProps = {
   /** Opens another page of the console, as its links do. */
   onGo: (href: string) => void;
   service: Service;
+  /** The service that starts jobs and keeps their runs, for what the area shows of them. */
+  jobs: Service;
   /** How often to ask after something that moves, in milliseconds. */
   every: number;
 };

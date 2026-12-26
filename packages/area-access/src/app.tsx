@@ -1,5 +1,6 @@
 // Access inside the console: the team at /access, one person at /access/SLUG.
 import type { AreaApp, AreaProps } from "@console/contract";
+import { runAt } from "@console/jobs";
 import { emailOf } from "@sustenaut/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { clientOf } from "./client";
@@ -41,4 +42,5 @@ function Page({ path, query, onQuery, service, every }: AreaProps) {
 export const accessApp: AreaApp = {
   crumbs: (path) => (path ? [{ label: emailOf(path) ?? path }] : []),
   Page,
+  work: runAt,
 };

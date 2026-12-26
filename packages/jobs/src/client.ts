@@ -1,4 +1,4 @@
-// What the Jobs pages ask the engine, as paths below its /console/jobs (its catalogue.py).
+// What the pages ask the engine about jobs, as paths below its /console/jobs (its catalogue.py).
 import type { Service } from "@console/contract";
 import type { Jobs, Run, Runs, Values } from "./types";
 
@@ -11,9 +11,12 @@ export const runOf = (path: string) => decodeURIComponent(path.replace(/^runs\//
 export const clientOf = ({ get, post }: Service) => ({
   jobs: () => get<Jobs>(""),
   runs: () => get<Runs>("/runs"),
+  /** One run, with all there is about it. */
+  run: (id: string) => get<{ run: Run }>(`/runs/${named(id)}`).then(({ run }) => run),
   start: (job: string, values: Values) => post<{ run: Run }>(`/${job}/start`, { values }).then(({ run }) => run),
-  /** One of what the run says it `can` be asked now. */
-  ask: (run: Run, what: string) => post<{ run: Run }>(`/runs/${named(run.id)}/${what}`, {}).then(({ run }) => run),
+  /** One of what the run says it `can` be asked now, with what that says to `send`. */
+  ask: (run: Run, what: string, send = {}) =>
+    post<{ run: Run }>(`/runs/${named(run.id)}/${what}`, send).then(({ run }) => run),
 });
 export type Client = ReturnType<typeof clientOf>;
 

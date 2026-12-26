@@ -47,8 +47,9 @@ Feature: Area packages, each on its own
     When a person holding "" looks for an action for the roles "a, b, c"
     Then it is blocked, saying "Needs the role a, b or c"
 
-  Scenario: An area reaches the contract and nothing else of the console
+  Scenario: An area reaches the contract, the jobs and nothing else of the console
     When the packages' imports are read
-    Then every area package imports only "@console/contract, @console/contract/fresh, @sustenaut/ui, react"
+    Then every area package imports only "@console/contract, @console/contract/fresh, @console/jobs, @sustenaut/ui, react"
+    And the jobs package imports only "@console/contract, @console/contract/fresh, @sustenaut/ui, react"
     And the contract package imports only "@sustenaut/ui, react"
     And every area package is in the console

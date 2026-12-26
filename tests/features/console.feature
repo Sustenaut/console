@@ -61,10 +61,12 @@ Feature: The console, one place to run the platform from
     Then the page is headed "What do you want to do?"
 
   Scenario: Finding an action by a word that is not in its name
-    Given "dana@example.org" holds the roles "convergence"
+    Given "dana@example.org" holds the roles "convergence, release"
     When they open "/"
     And they search for "sign off" and press Enter
-    Then "https://engine.example.org/approvals" opens in a new tab
+    Then the address is "/approvals"
+    When they search for "board" and press Enter
+    Then "https://releases.example.org/" opens in a new tab
 
   Scenario Outline: An address that is no page for this person
     Given "dana@example.org" holds the roles "notebooks"
@@ -91,9 +93,9 @@ Feature: The console, one place to run the platform from
     Then there is a button "Hide the sidebar"
 
   Scenario: An action's whole row is its link
-    Given "dana@example.org" holds the roles "convergence"
-    When they open "/services"
-    Then the row of "Start a run" is one link, named by its title and told by its help
+    Given "dana@example.org" holds the roles "release"
+    When they open "/releases"
+    Then the row of "See each package's release" is one link, named by its title and told by its help
 
   Scenario: Dark mode is a press away, and stays
     Given "dana@example.org" holds the roles "convergence"

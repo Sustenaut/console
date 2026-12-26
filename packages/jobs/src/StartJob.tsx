@@ -1,18 +1,7 @@
-// The Start tab: every job a person can start now, or one of them with what it asks. The engine says
-// what there is and what each asks, so a new job needs no change here.
+// One job's form, made from what the service says it asks, and its start followed until it stands.
 import type { Refused } from "@console/contract";
 import { refusal, RefusedCallout } from "@console/contract/fresh";
-import {
-  ActionForm,
-  Button,
-  Callout,
-  Field,
-  FilterBar,
-  LaunchTile,
-  Tag,
-  inputClass,
-  type ActionField,
-} from "@sustenaut/ui";
+import { ActionForm, Callout, type ActionField } from "@sustenaut/ui";
 import { useEffect, useRef, useState } from "react";
 import type { Client } from "./client";
 import { followed } from "./starting";
@@ -46,71 +35,13 @@ const startOf = (asks: Ask[]): Values =>
     ]),
   );
 
-function When({ job }: { job: Job }) {
+/** When it runs by itself. */
+export function When({ job }: { job: Job }) {
   if (!job.when) return null;
   return (
     <p className="m-0 text-sm text-muted">
       {job.when}. {job.next && `Next: ${day(job.next)} (your time).`}
     </p>
-  );
-}
-
-const found = (job: Job, said: string) =>
-  said
-    .toLowerCase()
-    .split(/\s+/)
-    .every((word) => [job.title, job.help, ...job.words].join(" ").toLowerCase().includes(word));
-
-export function JobList({
-  jobs,
-  said,
-  onSay,
-  onOpen,
-}: {
-  jobs: Job[];
-  /** What the list is filtered by. */
-  said: string;
-  onSay: (said: string) => void;
-  onOpen: (job: string) => void;
-}) {
-  const shown = jobs.filter((job) => found(job, said));
-  return (
-    <>
-      <FilterBar label="Filter the jobs">
-        <Field label="Find a job">
-          <input type="search" className={inputClass} value={said} onChange={(e) => onSay(e.target.value)} />
-        </Field>
-      </FilterBar>
-      {shown.length === 0 && (
-        <p className="m-0">{jobs.length ? "No job is called that." : "There is no job to start."}</p>
-      )}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-4">
-        {shown.map((job) => (
-          <LaunchTile
-            key={job.id}
-            title={job.title}
-            description={job.help}
-            detail={
-              <span className="flex flex-col gap-1">
-                {job.care === "danger" && (
-                  <span>
-                    <Tag tone="warning">take care</Tag>
-                  </span>
-                )}
-                <When job={job} />
-              </span>
-            }
-            action={
-              <span>
-                <Button why={job.blocked} onClick={() => onOpen(job.id)}>
-                  {job.title}
-                </Button>
-              </span>
-            }
-          />
-        ))}
-      </div>
-    </>
   );
 }
 
@@ -178,14 +109,19 @@ export function StartJob({
         fields={fieldsOf(job.asks)}
         submit={job.question.confirm}
         blocked={starting ? undefined : job.blocked || undefined}
-        ask={(values) => ({
-          title: words(job.question.title, values),
-          lines: job.question.lines.map((line) => words(line, values)),
-          note: job.question.note && words(job.question.note, values),
-          confirm: job.question.confirm,
-          doing: (typeof starting === "object" && starting.step) || "Asking the engine to start",
-          stopping: job.cancel === "undoes" ? "Cancelling. What was started ends first, then it is undone" : undefined,
-        })}
+        ask={
+          job.question.title
+            ? (values) => ({
+                title: words(job.question.title, values),
+                lines: job.question.lines.map((line) => words(line, values)),
+                note: job.question.note && words(job.question.note, values),
+                confirm: job.question.confirm,
+                doing: (typeof starting === "object" && starting.step) || "Asking the engine to start",
+                stopping:
+                  job.cancel === "undoes" ? "Cancelling. What was started ends first, then it is undone" : undefined,
+              })
+            : undefined
+        }
         onSubmit={go}
         onRefused={(e) => setProblem(refusal(e))}
       />

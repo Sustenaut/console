@@ -1,4 +1,5 @@
 // The container: who is signed in, the frame, and the page the address names.
+import { jobs } from "@console/area-jobs";
 import { offered, type Area, type Me, type Service } from "@console/contract";
 import { AccountMenu, ActionSearch, BarPanel, ConsoleFrame, DarkModeSwitch, LineIcon } from "@sustenaut/ui";
 import { useEffect, useRef, useState } from "react";
@@ -80,9 +81,10 @@ function Signed({ areas: all, me, pace }: { areas: Area[]; me: Me; pace?: Pace }
   const title = crumbs.at(-1)!.label;
   // One for each area while the console is open: an area may keep what it read by it.
   const services = useRef(new Map<string, Service>());
-  const key = area?.key ?? "";
-  if (!services.current.has(key)) services.current.set(key, serviceOf(key, me.sites[area?.service ?? ""]));
-  const service = services.current.get(key)!;
+  const serviceFor = ({ key, service = "" }: Pick<Area, "key" | "service">) => {
+    if (!services.current.has(key)) services.current.set(key, serviceOf(key, me.sites[service]));
+    return services.current.get(key)!;
+  };
 
   const first = useRef(true);
   useEffect(() => {
@@ -145,7 +147,8 @@ function Signed({ areas: all, me, pace }: { areas: Area[]; me: Me; pace?: Pace }
             query={query}
             onQuery={setQuery}
             onGo={navigate}
-            service={service}
+            service={serviceFor(area)}
+            jobs={serviceFor(jobs)}
             every={pace?.(true) ?? 3000}
           />
         </AppPage>

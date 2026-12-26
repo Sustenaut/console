@@ -2,14 +2,12 @@
 // there at once: what they show is read meanwhile, and looked at again while something moves.
 import { changing, type AreaProps } from "@console/contract";
 import { Reading, useFresh } from "@console/contract/fresh";
+import { StartJob, clientOf, going, runAt, withRun, type Run, type Runs } from "@console/jobs";
 import { Button, Callout, Tabs } from "@sustenaut/ui";
 import { useMemo } from "react";
-import { clientOf, runAt, withRun } from "./client";
 import { Help } from "./Help";
+import { JobList } from "./JobList";
 import { RunList } from "./Runs";
-import { JobList, StartJob } from "./Start";
-import type { Run, Runs } from "./types";
-import { going } from "./words";
 
 export function JobsPage({ query: text, onQuery, onGo, service, every }: AreaProps) {
   const client = useMemo(() => clientOf(service), [service]);

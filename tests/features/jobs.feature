@@ -271,8 +271,9 @@ Feature: Jobs, inside the console
 
     Scenario: A run the engine no longer lists
       When they open "/jobs/runs/window:old"
-      Then the page says "The engine lists no such run"
-      And the link "See the runs it lists" goes to "/jobs?tab=runs"
+      Then the page says "There is no such run"
+      And the page says "It may be too long ago."
+      And the link "See the runs the engine lists" goes to "/jobs?tab=runs"
 
     Scenario: What holds the engine's deploys is said, until it ends
       Given a wave and its release are under way

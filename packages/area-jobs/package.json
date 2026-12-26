@@ -6,7 +6,8 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "dependencies": {
-    "@console/contract": "0.0.0"
+    "@console/contract": "0.0.0",
+    "@console/jobs": "0.0.0"
   },
   "exports": {
     ".": "./src/index.ts",

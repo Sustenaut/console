@@ -16,6 +16,9 @@ export const clock = (at?: string) =>
 /** The times an engine's sentence holds, on the reader's own clock. */
 export const local = (said: string) => said.replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ/g, day);
 
+/** A need's state in words, the same wherever a need is shown. */
+export const needWords = (state: string) => ({ drift: "drifted", unknown: "not known" })[state] ?? state;
+
 /** `{name}` in the engine's words, as what was given under that name: a choice by its label. */
 export const given = (said: string, asks: Ask[], values: Values) =>
   said.replace(/\{(\w+)\}/g, (_, name: string) => {
@@ -28,6 +31,12 @@ export const given = (said: string, asks: Ask[], values: Values) =>
 export const going = ({ state }: Run) => state === "asked" || state === "running" || state === "waiting";
 
 export const about = (run: Run) =>
-  [`By ${run.by}, ${day(run.since)}${run.reason && `: ${run.reason}`}.`, run.ended_at && `Ended ${day(run.ended_at)}.`]
+  [
+    `By ${run.by}, ${day(run.since)}${run.reason && `: ${run.reason}`}.`,
+    run.decided &&
+      `${run.decided.as === "approved" ? "Approved" : "Declined"} by ${run.decided.by}, ${day(run.decided.at)}.`,
+    run.state === "waiting" && run.expected_end && `It can be decided until ${day(run.expected_end)}.`,
+    run.ended_at && `Ended ${day(run.ended_at)}.`,
+  ]
     .filter(Boolean)
     .join(" ");

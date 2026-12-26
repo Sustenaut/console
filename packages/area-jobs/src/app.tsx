@@ -1,6 +1,6 @@
 // Jobs inside the console: every job and every run at /jobs, one run at /jobs/runs/ID.
 import type { AreaApp, AreaProps } from "@console/contract";
-import { runAt, runOf } from "./client";
+import { runAt, runOf } from "@console/jobs";
 import { JobsPage } from "./Page";
 import { RunPage } from "./RunPage";
 

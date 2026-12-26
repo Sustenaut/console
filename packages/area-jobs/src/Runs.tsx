@@ -1,10 +1,7 @@
 // The Runs tab: what goes on now, each with its steps and buttons; what holds the engine's deploys;
 // and what ended, newest first, filtered by how it went and by job.
-import { Field, FilterBar, Panel, Tag, inputClass, type Tone } from "@sustenaut/ui";
-import { runAt, type Client } from "./client";
-import { OneRun } from "./OneRun";
-import type { Hold, Run, Runs, State } from "./types";
-import { about, day, going, local } from "./words";
+import { EndedRuns, OneRun, day, going, runAt, type Client, type Hold, type Run, type Runs } from "@console/jobs";
+import { Field, FilterBar, Panel, Tag, inputClass } from "@sustenaut/ui";
 
 const HELD_BY: Record<Hold["kind"], string> = {
   wave: "A release wave",
@@ -35,31 +32,12 @@ function Deploys({ holds }: { holds: Hold[] }) {
   );
 }
 
-const TONES: Partial<Record<State, Tone>> = { failed: "danger", done: "success" };
 const HOW: [string, string][] = [
   ["", "Any"],
   ["failed", "Failed"],
   ["done", "Done"],
   ["stopped", "Stopped"],
 ];
-
-function Ended({ run }: { run: Run }) {
-  return (
-    <li className="relative flex flex-col gap-0.5 rounded-panel border border-rule bg-surface px-4 py-3 hover:outline-2 hover:outline-accent">
-      <span className="flex flex-wrap items-center gap-2">
-        <Tag tone={TONES[run.state] ?? "neutral"}>{local(run.step)}</Tag>
-        {/* The whole row leads to the run. */}
-        <a className="font-semibold text-ink after:absolute after:inset-0" href={runAt(run.id)}>
-          {run.title}
-        </a>
-      </span>
-      <span className="text-sm text-muted">{about(run)}</span>
-      {run.why && (
-        <span className={`text-sm ${run.state === "failed" ? "text-bad" : "text-muted"}`}>{local(run.why)}</span>
-      )}
-    </li>
-  );
-}
 
 export function RunList({
   runs: { operations, holds },
@@ -108,11 +86,7 @@ export function RunList({
       {shown.length === 0 ? (
         <p className="m-0 text-muted">{ended.length ? "None went that way." : "None yet."}</p>
       ) : (
-        <ul aria-label="Runs that ended" className="m-0 flex list-none flex-col gap-3 p-0">
-          {shown.map((run) => (
-            <Ended key={run.id} run={run} />
-          ))}
-        </ul>
+        <EndedRuns label="Runs that ended" runs={shown} />
       )}
     </>
   );

@@ -33,13 +33,34 @@ export type Job = {
   /** Why it can't be started now. */
   blocked: string;
   asks: Ask[];
-  /** `{name}` stands for what was given. */
+  /** `{name}` stands for what was given. Without a `title` it is not asked: the job starts at once. */
   question: { title: string; lines: string[]; note: string; confirm: string };
 };
 export type Jobs = { jobs: Job[]; problem: string };
 
+/** Something a run may be asked now. */
+export type Can = {
+  do: string;
+  title: string;
+  /** What the press sends back, e.g. the plan it approves. */
+  send?: Record<string, string>;
+  /** Asked first. A `type` that is not empty is typed to confirm. */
+  question?: { title: string; lines: string[]; confirm: string; type: string };
+};
+
+/** What a person decides on: a text, or what changes need by need. */
+export type Plan = {
+  text: string;
+  /** The team whose members alone see it and decide. */
+  group: string;
+  /** One that does not heal is left to a person. */
+  needs: { need: string; state: string; heals: boolean; change: string }[];
+};
+
 export type Run = {
   id: string;
+  /** The repositories or packages it works on. */
+  about: string[];
   kind: string;
   area: string;
   /** The id of the job that it is a run of. */
@@ -58,7 +79,11 @@ export type Run = {
   note: string;
   /** Its page on GitHub, or a path of the engine. */
   journal: string;
-  can: { do: string; title: string }[];
+  can: Can[];
+  /** While it waits for a person, and always on its own page. */
+  plan?: Plan | null;
+  /** Who said yes or no. */
+  decided?: { as: "approved" | "declined"; by: string; at: string } | null;
 };
 
 /** What is under way in the engine, which a new version of it waits for: its kind, never whose. */

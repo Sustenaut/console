@@ -144,6 +144,7 @@ function Signed({ areas: all, me, pace }: { areas: Area[]; me: Me; pace?: Pace }
             path={below}
             query={query}
             onQuery={setQuery}
+            onGo={navigate}
             service={service}
             every={pace?.(true) ?? 3000}
           />

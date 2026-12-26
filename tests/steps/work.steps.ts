@@ -23,7 +23,7 @@ const ago = (hours: number) => new Date(Date.now() - hours * 3600_000).toISOStri
 const operation = (id: string, title: string, more: Record<string, unknown> = {}) => ({
   id,
   title,
-  area: "maintenance",
+  area: "jobs",
   state: "running",
   step: "Open: Container started",
   steps: [

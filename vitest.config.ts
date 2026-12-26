@@ -15,7 +15,7 @@ export default defineConfig({
       "tests/steps/areas.steps.ts",
       "tests/steps/work.steps.ts",
       "tests/steps/access.steps.tsx",
-      "tests/steps/maintenance.steps.tsx",
+      "tests/steps/jobs.steps.tsx",
       "tests/steps/pass.steps.ts",
     ],
     server: { deps: { inline: ["quickpickle", "@sustenaut/ui"] } },
@@ -25,7 +25,7 @@ export default defineConfig({
         "app/src/**/*.{ts,tsx}",
         "server/src/**/*.ts",
         "packages/*/src/**/*.ts",
-        "packages/{contract,area-maintenance}/src/*.tsx",
+        "packages/{contract,area-jobs}/src/*.tsx",
       ],
       // The two entry points: the image's check in deploy.yml starts the built ones.
       exclude: ["app/src/main.tsx", "server/src/main.ts"],

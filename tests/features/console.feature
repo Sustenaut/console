@@ -6,9 +6,9 @@ Feature: The console, one place to run the platform from
     Given "dana@example.org" holds the roles "convergence, observability"
     When they open "/"
     Then the page is headed "What do you want to do?"
-    And the sidebar lists "Approvals, Services, Health, Maintenance, Access"
-    And the link "Open an admin window" goes to "/maintenance?tab=danger&action=window"
-    And the link "See or start a fleet run" goes to "/maintenance?tab=runs"
+    And the sidebar lists "Jobs, Approvals, Services, Health, Access"
+    And the link "Open an admin window" goes to "/jobs?tab=start&job=window.open"
+    And the link "Start a job" goes to "/jobs?tab=start"
 
   Scenario: What the console can't read is never called clear
     Given "dana@example.org" holds the roles "convergence, observability"
@@ -33,10 +33,10 @@ Feature: The console, one place to run the platform from
   Scenario: Going to an area changes the page in place, and Back returns
     Given "dana@example.org" holds the roles "convergence"
     When they open "/"
-    And they follow "Maintenance" in the sidebar
-    Then the page is headed "Maintenance"
-    And the address is "/maintenance"
-    And the window is titled "Maintenance · Sustenaut"
+    And they follow "Jobs" in the sidebar
+    Then the page is headed "Jobs"
+    And the address is "/jobs"
+    And the window is titled "Jobs · Sustenaut"
     And the page has the focus
     When they go back
     Then the page is headed "What do you want to do?"

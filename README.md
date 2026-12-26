@@ -5,9 +5,10 @@ frame, one search and one sign-in, so nobody has to know which site does what, o
 line.
 
 **Now:** the frame, the landing page and a page for each area. **Access** and
-**Maintenance** are drawn here, from what the convergence engine keeps. The other areas' actions open the site that does the work today, in a new
-tab, until each moves in. What runs at the convergence engine (an admin window, a freeze)
-shows here step by step. Until a service can tell the
+**Jobs** are drawn here, from what the convergence engine keeps. Jobs lists everything a person can
+start and every run, whatever it is: the engine says what each job asks, so a new one needs no change
+here. The other areas' actions open the site that does the work today, in a new tab, until each moves
+in. What runs at the convergence engine shows here step by step. Until a service can tell the
 console what needs a person, the console says where to look and never that all is clear.
 
 ## How it is put together

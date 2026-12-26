@@ -15,7 +15,7 @@ Feature: The console's server
     Then the answer is 401
 
   Scenario: Every page forbids scripts and styles that are not its own
-    When a request for "/maintenance" comes
+    When a request for "/jobs" comes
     Then the answer is 200
     And its "content-type" holds "text/html"
     And its "content-security-policy" holds "default-src 'none'; script-src 'self'; style-src 'self'"

@@ -15,11 +15,25 @@ export function setQuery(query: string): void {
   dispatchEvent(new Event(CHANGED));
 }
 
+/** Maintenance became Jobs: where an old address of it leads now, for the engine's redirects and links kept. */
+function moved(): string | undefined {
+  if (location.pathname !== "/maintenance") return;
+  const was = new URLSearchParams(location.search);
+  if (was.get("tab") === "danger")
+    return `/jobs?tab=start&job=${was.get("action") === "freeze" ? "freeze.start" : "window.open"}`;
+  return was.has("tab") ? "/jobs?tab=runs" : "/jobs";
+}
+
 const shown = () => location.pathname + location.search;
+const opened = () => {
+  const to = moved();
+  if (to) history.replaceState(null, "", to);
+  return shown();
+};
 
 /** The path and query shown, kept up to date with links, Back and Forward. */
 export function useAddress(): { path: string; query: string } {
-  const [address, setAddress] = useState(shown);
+  const [address, setAddress] = useState(opened);
   useEffect(() => {
     const changed = () => setAddress(shown());
     const follow = (e: MouseEvent) => {

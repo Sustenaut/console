@@ -1,0 +1,33 @@
+// Times as the reader's own clock says them, and a job's question with what was given in its place.
+import type { Ask, Run, Values } from "./types";
+
+export const day = (at: string) =>
+  new Date(at).toLocaleString([], {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+/** A step's time; a step that waits has none yet. */
+export const clock = (at?: string) =>
+  at && new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+/** The times an engine's sentence holds, on the reader's own clock. */
+export const local = (said: string) => said.replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ/g, day);
+
+/** `{name}` in the engine's words, as what was given under that name: a choice by its label. */
+export const given = (said: string, asks: Ask[], values: Values) =>
+  said.replace(/\{(\w+)\}/g, (_, name: string) => {
+    const ask = asks.find((a) => a.name === name);
+    const value = String(values[name] ?? "");
+    return (ask?.kind === "choice" && ask.options.find((o) => o.value === value)?.label) || value;
+  });
+
+/** It has not ended, and will move by itself or by a person. */
+export const going = ({ state }: Run) => state === "asked" || state === "running" || state === "waiting";
+
+export const about = (run: Run) =>
+  [`By ${run.by}, ${day(run.since)}${run.reason && `: ${run.reason}`}.`, run.ended_at && `Ended ${day(run.ended_at)}.`]
+    .filter(Boolean)
+    .join(" ");

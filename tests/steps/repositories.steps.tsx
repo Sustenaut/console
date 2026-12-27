@@ -236,6 +236,9 @@ Given("the engine could not read lab", (world: World) => {
     pushed: "",
   });
 });
+Given("merging pubsec applies Terraform", (world: World) => {
+  world.repositories.repositories[3].merged_by = "held";
+});
 Given("the engine has read no repository", (world: World) => {
   world.repositories.repositories = [];
 });

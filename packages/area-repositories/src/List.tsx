@@ -53,7 +53,7 @@ export function RepositoryList({ service, query: text, onQuery }: AreaProps) {
         const shown = found.repositories.filter(
           ({ repository, settings, merged_by }) =>
             [nameOf(repository), settings.project].some((it) => it.toLowerCase().includes(wanted)) &&
-            !(without && (without === "queue" ? merged_by !== "person" : settings[without])),
+            !(without && (without === "queue" ? !["person", "held"].includes(merged_by) : settings[without])),
         );
         return (
           <>

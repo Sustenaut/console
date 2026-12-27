@@ -124,6 +124,18 @@ Feature: Releases, inside the console
         | done    | is done    |
         | failed  | failed     |
 
+    Scenario: Publishing that was only just asked for has no run to go to yet
+      Given publishing tool has no run yet
+      When they open "/releases/tool"
+      Then the page says "Publishing 1.0.0 is running."
+      And there is no link "Its run of wheel.yml"
+
+    Scenario: Publishing that ends shows by itself
+      Given publishing tool is "running"
+      When they open "/releases/tool"
+      And publishing tool is "done"
+      Then the page says "Publishing 1.0.0 is done."
+
     Scenario: The list says which package is released but could not be published
       Given publishing tool is "failed"
       When they open "/releases"

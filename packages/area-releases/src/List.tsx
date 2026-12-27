@@ -4,7 +4,7 @@ import { Reading, useFresh } from "@console/contract/fresh";
 import { OneRun, going, runAt, useJobs } from "@console/jobs";
 import { Callout, Field, FilterBar, Panel, inputClass } from "@sustenaut/ui";
 import { useMemo } from "react";
-import { clientOf, count, goes, listed, pageOf, type Package, type Packages } from "./client";
+import { clientOf, count, goes, listed, moves, pageOf, type Package, type Packages } from "./client";
 import { Start } from "./Start";
 
 function Row({ of: p, problem }: { of: Package; problem: string }) {
@@ -76,7 +76,7 @@ function Next({ found, children }: { found: Packages; children: React.ReactNode 
 export function PackageList({ service, jobs, every, query: text, onQuery, onGo }: AreaProps) {
   const client = useMemo(() => clientOf(service), [service]);
   const [query, update] = changing(text, onQuery);
-  const all = useFresh(service, "all", client.all, (it) => (it.problem ? every : undefined));
+  const all = useFresh(service, "all", client.all, (it) => (moves(it) ? every : undefined));
   const of = useJobs(jobs, every, all.again);
   const find = query.get("find") ?? "";
   const show = query.get("show") ?? "";

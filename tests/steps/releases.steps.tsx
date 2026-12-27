@@ -203,6 +203,9 @@ Given("publishing tool is {string}", (world: World, state: "running" | "done" | 
   const url = "https://github.com/Sustenaut/tool/actions/runs/5";
   of(world, "tool").published = [{ workflow: "wheel.yml", version: "1.0.0", state, url }];
 });
+Given("publishing tool has no run yet", (world: World) => {
+  of(world, "tool").published = [{ workflow: "wheel.yml", version: "1.0.0", state: "running", url: "" }];
+});
 Given("the engine has read no package", (world: World) => {
   world.found.packages = [];
 });

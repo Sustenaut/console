@@ -426,6 +426,9 @@ Then("the button {string} is disabled, saying {string}", async (_w: World, name:
 Then("there is no button {string}", (_w: World, name: string) => {
   expect(screen.queryByRole("button", { name })).toBeNull();
 });
+Then("there is no link {string}", (_w: World, name: string) => {
+  expect(screen.queryByRole("link", { name })).toBeNull();
+});
 
 Then("the dialog lists {string} and {string}", async (_w: World, a: string, b: string) => {
   const items = within(await screen.findByRole("dialog"))

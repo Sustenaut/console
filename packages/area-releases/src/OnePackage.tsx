@@ -4,7 +4,7 @@ import { Reading, useFresh } from "@console/contract/fresh";
 import { EndedRuns, OneRun, going, runAt, useJobs } from "@console/jobs";
 import { OutLink, Panel, Tag } from "@sustenaut/ui";
 import { useMemo } from "react";
-import { WENT, clientOf, goes, type Change } from "./client";
+import { WENT, clientOf, goes, moves, type Change } from "./client";
 import { Start } from "./Start";
 
 const LATEST = 5; // the runs shown; all of them are in Jobs
@@ -25,7 +25,7 @@ function Changes({ label, of }: { label: string; of: Change[] }) {
 export function OnePackage({ name, service, jobs, every, query: text, onQuery, onGo }: AreaProps & { name: string }) {
   const client = useMemo(() => clientOf(service), [service]);
   const [query, update] = changing(text, onQuery);
-  const all = useFresh(service, "all", client.all, (it) => (it.problem ? every : undefined));
+  const all = useFresh(service, "all", client.all, (it) => (moves(it) ? every : undefined));
   const of = useJobs(jobs, every, all.again);
   return (
     <Reading of={all} what="this package">
@@ -65,7 +65,8 @@ export function OnePackage({ name, service, jobs, every, query: text, onQuery, o
                     key={it.workflow}
                     className={`m-0 ${it.state === "failed" ? "rounded-control bg-warn-soft px-3.5 py-2.5" : ""}`}
                   >
-                    Publishing {it.version} {WENT[it.state]}. <OutLink href={it.url}>Its run of {it.workflow}</OutLink>
+                    Publishing {it.version} {WENT[it.state]}.{" "}
+                    {it.url && <OutLink href={it.url}>Its run of {it.workflow}</OutLink>}
                   </p>
                 ))}
                 <Start

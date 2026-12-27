@@ -177,7 +177,7 @@ Feature: Repositories, inside the console
     Background:
       Given the engine can change the settings
 
-    Scenario Outline: Only what that change made, and what the form can't put back is said
+    Scenario Outline: Only what that change made
       Given the latest change was from <before> to <after>
       When they open "/repositories/Sustenaut/auth"
       And they press "Put back"
@@ -185,14 +185,14 @@ Feature: Repositories, inside the console
       And the field "New project" still holds "<name>"
       And the field "Main is protected" still holds "<protect>"
       And the field "Why" still holds "Put back: Change 7"
-      And the page <says> "What the engine keeps in place, and the variables, stay as they are."
+      And the page says "What the engine keeps in place, and the variables, stay as they are."
 
       Examples:
-        | before                                  | after                                          | project   | name | protect | says         |
-        | "sustenaut board govern deploy"         | "sustenaut board protect govern deploy"        | sustenaut |      | off     | does not say |
-        | "- board protect govern deploy"         | "sustenaut board protect govern deploy"        | -         |      | on      | does not say |
-        | "pub board protect govern"              | "sustenaut board protect govern deploy"        | pub       |      | on      | says         |
-        | "gone board protect govern deploy"      | "sustenaut board protect govern deploy"        | +         | gone | on      | does not say |
+        | before                                  | after                                          | project   | name | protect |
+        | "sustenaut board govern deploy"         | "sustenaut board protect govern deploy"        | sustenaut |      | off     |
+        | "- board protect govern deploy"         | "sustenaut board protect govern deploy"        | -         |      | on      |
+        | "pub board protect govern"              | "sustenaut board protect govern deploy"        | pub       |      | on      |
+        | "gone board protect govern deploy"      | "sustenaut board protect govern deploy"        | +         | gone | on      |
 
     Scenario Outline: Nothing to put back
       Given the latest change was from <before> to <after>

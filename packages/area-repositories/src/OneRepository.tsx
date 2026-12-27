@@ -5,17 +5,7 @@ import { Reading, useFresh } from "@console/contract/fresh";
 import { EndedRuns, OneRun, StartHere, day, going, runAt, useJobs } from "@console/jobs";
 import { Button, Callout, OutLink, Panel, Tag } from "@sustenaut/ui";
 import { useCallback, useMemo, type ReactNode } from "react";
-import {
-  MERGED,
-  SETTINGS,
-  SWITCHES,
-  backTo,
-  clientOf,
-  differences,
-  more,
-  type Change,
-  type Repository,
-} from "./client";
+import { MERGED, SETTINGS, SWITCHES, backTo, clientOf, differences, type Change, type Repository } from "./client";
 
 const LATEST = 5; // the runs shown; all of them are in Jobs
 
@@ -167,9 +157,8 @@ export function OneRepository({
                           form: (
                             <>
                               <Callout>
-                                The form is filled in with what this change replaced.
-                                {more(putting) &&
-                                  " What the engine keeps in place, and the variables, stay as they are."}
+                                The form is filled in with what this change replaced, and only what is in the form is
+                                put back. What the engine keeps in place, and the variables, stay as they are.
                               </Callout>
                               {settings}
                             </>

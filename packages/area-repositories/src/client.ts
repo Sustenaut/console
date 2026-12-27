@@ -110,9 +110,6 @@ export function backTo({ before, after, title }: Change, now: Settings, projects
     );
   return Object.keys(fill).length ? { ...fill, reason: `Put back: ${title}`.slice(0, 200) } : undefined;
 }
-/** It also changed what the console doesn't: that stays as it is now. */
-export const more = ({ before, after }: Change) =>
-  before?.deploy !== after?.deploy || String(before?.variables) !== String(after?.variables);
 
 const list = new Intl.ListFormat("en-GB");
 const sentence = (said: string) => said[0].toUpperCase() + said.slice(1);

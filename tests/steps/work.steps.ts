@@ -149,10 +149,6 @@ Then(
     expect([link.href, link.target, link.rel]).toEqual([`${world.services.convergence}${path}`, "_blank", "noopener"]);
   },
 );
-Then("the work's link {string} goes to its run on GitHub, in a new tab", async (_: World, name: string) => {
-  const link = within(await work()).getByRole("link", { name: new RegExp(`^${name}`) }) as HTMLAnchorElement;
-  expect([link.href, link.target, link.rel]).toEqual([RUN, "_blank", "noopener"]);
-});
 Then(/^no (?:other area's )?work is shown$/, async (world: World) => {
   await waitFor(() => expect(world.asked[0]).toBe("GET /console/operations"));
   await new Promise((r) => setTimeout(r, 50)); // its answer has been drawn by now

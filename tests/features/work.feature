@@ -100,12 +100,12 @@ Feature: What runs, wherever it was started
     When they open "/"
     Then the work says "What runs could not be read from the console's server"
 
-  Scenario: A release wave that waits leads to its approval on GitHub
+  Scenario: A release wave that waits leads to its page here, where it is approved
     Given the engine has a release wave "waiting" at "Waits for approval on GitHub"
     When they open "/"
     Then the work "Release wave of 2 packages" is "waiting" at "Waits for approval on GitHub"
     And the work says "left out: its main moved, so the next wave plans it again"
-    And the work's link "Approve on GitHub" goes to its run on GitHub, in a new tab
+    And the link "Decide" goes to "/jobs/runs/wave:w1"
 
   Scenario: A release wave that runs leads to its page here
     Given the engine has a release wave "running" at "Approved by Schryer: releasing"

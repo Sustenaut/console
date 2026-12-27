@@ -31,6 +31,8 @@ export const pageOf = (name: string) => `/releases/${encodeURIComponent(name)}`;
 
 /** How the person's last approval of a wave in the console went (the engine's consents.py). */
 export type Approval = {
+  /** The state GitHub sent back, used up by now: it says which press this came of. */
+  round: string;
   /** The wave's id, without its kind. */
   wave: string;
   /** Its run on GitHub. */

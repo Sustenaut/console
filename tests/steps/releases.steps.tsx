@@ -20,6 +20,10 @@ type World = {
   go: string;
   /** What GitHub's code is refused with, and the status of that. */
   no?: [number, string];
+  /** What the engine answers a look at the last approval with, while it can't. */
+  blind?: number;
+  /** What came of the code, when it is of an older press than the last approval. */
+  older?: Approval;
 };
 
 const ME = "dana@example.org";
@@ -122,6 +126,7 @@ const jobs = [
 
 const RUN = "https://github.com/Sustenaut/controlplane/actions/runs/7";
 const approval = (more: Partial<Approval>): Approval => ({
+  round: "s0",
   wave: "w1",
   url: RUN,
   at: Date.parse("2026-12-27T05:00:00Z") / 1000,
@@ -137,7 +142,9 @@ const APPROVED = { login: "dana-gh", state: "approved", comment: "Approved in th
 function answer(world: World, what: string): unknown {
   const [method, path] = what.split(/[ ?]/);
   if (path === "/console/releases/approval") {
-    if (method === "POST" && !world.no) world.approval = approval({ state: "approving" });
+    if (method === "GET" && world.blind) return undefined;
+    if (method === "POST" && world.older) return { format: "wave-approval/1", last: world.older };
+    if (method === "POST" && !world.no) world.approval = approval({ round: "s1", state: "approving" });
     const said = { format: "wave-approval/1", last: world.approval };
     return method === "POST" && world.no ? undefined : said;
   }
@@ -171,6 +178,8 @@ Given("base, tool and shop wait to be released, and rest does not", async (world
   world.jobs = jobs;
   world.approval = null;
   world.no = undefined;
+  world.blind = undefined;
+  world.older = undefined;
   const token = "dana.access.token";
   const {
     at: engine,
@@ -323,7 +332,7 @@ Given("the wave of tool can be approved here, at {string}", (world: World, go: s
   ];
 });
 When("GitHub has the approval on record", (world: World) => {
-  world.approval = approval({ login: "dana-gh", record: [APPROVED] });
+  world.approval = approval({ round: "s1", login: "dana-gh", record: [APPROVED] });
 });
 Given("their last approval was {string}, saying {string}", (world: World, state: Approval["state"], said: string) => {
   world.approval = approval({ state, said });
@@ -334,10 +343,24 @@ Given("their last approval was taken, but may still stand at GitHub", (world: Wo
 Given("the engine answers GitHub's code with {int} {string}", (world: World, status: number, said: string) => {
   world.no = [status, said];
 });
+Given("the last approval can't be read", (world: World) => {
+  world.blind = 503;
+});
+When("the last approval can be read again", (world: World) => {
+  world.blind = undefined;
+});
+Given("a newer approval of theirs was taken", (world: World) => {
+  world.approval = approval({ round: "s2", login: "dana-gh", record: [APPROVED] });
+  world.older = approval({ round: "s1", state: "refused", said: "A newer press took its place." });
+});
 Then("the engine was given GitHub's code once", async (world: World) => {
   const call = `POST /console/releases/approval ${JSON.stringify({ code: "c1", state: "s1" })}`;
   await waitFor(() => expect(world.asked.filter((a) => a.startsWith("POST"))).toEqual([call]));
 });
 Then("the engine was given no code", (world: World) => {
   expect(world.asked.filter((a) => a.startsWith("POST"))).toEqual([]);
+});
+Then("the page shows an earlier approval, of {string}", async (_: World, wave: string) => {
+  await screen.findByRole("heading", { name: "An earlier approval of yours" });
+  expect(screen.getByText(new RegExp(`^Wave ${wave}, .*\\b27\\b`))).toBeTruthy();
 });

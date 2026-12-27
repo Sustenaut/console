@@ -228,6 +228,7 @@ Feature: Releases, inside the console
       And the engine was given GitHub's code once
       When GitHub has the approval on record
       Then the page says "Approved by dana-gh on GitHub"
+      And the page says "Wave w1, "
       And the page says "dana-gh: approved, “Approved in the console”"
       And the link "The wave, step by step" goes to "/jobs/runs/wave:w1"
       And the link "See it on GitHub" goes to "https://github.com/Sustenaut/controlplane/actions/runs/7" in a new tab
@@ -244,7 +245,7 @@ Feature: Releases, inside the console
 
       Examples:
         | state    | title                             | said                                  | link              |
-        | refused  | The wave was not approved here.   | The wave changed. Nothing was approved. | Approve on GitHub |
+        | refused  | Refused.                          | The wave changed. Nothing was approved. | Approve on GitHub |
         | unknown  | It may be approved, or not.       | GitHub did not answer.                | See it on GitHub  |
         | approved | Approved on GitHub                | GitHub does not list it yet.          | See it on GitHub  |
 
@@ -259,7 +260,8 @@ Feature: Releases, inside the console
       And the engine answers GitHub's code with <status> "<said>"
       When they open "/releases/approved?code=c1&state=s1"
       Then the page says "<said>"
-      And the page says "The last one the engine knows of is from "
+      And the page says "The engine has no outcome of the approval you just gave at GitHub."
+      And the page shows an earlier approval, of "w1"
       And the engine was given GitHub's code once
 
       Examples:
@@ -267,11 +269,31 @@ Feature: Releases, inside the console
         | 409    | There is no approval of yours that waits |
         | 503    | The engine is starting                 |
 
+    Scenario: Nor when the look after it failed too
+      Given their last approval was taken, but may still stand at GitHub
+      And the engine answers GitHub's code with 503 "The engine is starting"
+      And the last approval can't be read
+      When they open "/releases/approved?code=c1&state=s1"
+      Then there is a button "Try again"
+      And the page does not say "Approved by dana-gh"
+      When the last approval can be read again
+      And they press "Try again"
+      Then the page shows an earlier approval, of "w1"
+      And the page says "The engine has no outcome of the approval you just gave at GitHub."
+      And the engine was given GitHub's code once
+
+    Scenario: What came of an older press is shown, and not the newer one's approval
+      Given a newer approval of theirs was taken
+      When they open "/releases/approved?code=c1&state=s1"
+      Then the page says "A newer press took its place."
+      And the page does not say "Approved by dana-gh"
+
     Scenario: A code that came to nothing, with no approval before it
       Given the engine answers GitHub's code with 409 "There is no approval of yours that waits"
       When they open "/releases/approved?code=c1&state=s1"
       Then the page says "There is no approval of yours that waits"
-      And the page does not say "The last one the engine knows of"
+      And the page says "The engine has no outcome of the approval you just gave at GitHub."
+      And the page does not say "An earlier approval of yours"
       And the link "Apps you authorised at GitHub" goes to "https://github.com/settings/apps/authorizations" in a new tab
       And the link "See what waits" goes to "/releases"
 

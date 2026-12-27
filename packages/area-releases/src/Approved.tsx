@@ -24,7 +24,7 @@ const title = ({ state, login }: Approval) =>
   ({
     approving: "Approving the wave…",
     approved: login ? `Approved by ${login} on GitHub.` : "Approved on GitHub.",
-    refused: "The wave was not approved here.",
+    refused: "Refused.",
     unknown: "It may be approved, or not.",
   })[state];
 
@@ -34,6 +34,9 @@ function Outcome({ of }: { of: Approval }) {
       <Callout tone={TONES[of.state]}>
         <strong>{title(of)}</strong> {of.said}
       </Callout>
+      <p className="m-0 text-sm text-muted">
+        Wave {of.wave}, {day(new Date(of.at * 1000).toISOString())}.
+      </p>
       {of.record.length > 0 && (
         <section aria-labelledby="record" className="flex flex-col gap-2">
           <h2 id="record" className="m-0 font-display text-lg font-extrabold">
@@ -78,31 +81,37 @@ function Last({ service, every, sent }: AreaProps & { sent?: { code: string; sta
   );
   return (
     <Reading of={read} what="how your approval went">
-      {({ last, problem }) => (
-        <>
-          <RefusedCallout problem={problem} />
-          {problem && (
-            <Links>
-              <Waits />
-              <Grants />
-            </Links>
-          )}
-          {problem && last && (
-            <p className="m-0">
-              The last one the engine knows of is from {day(new Date(last.at * 1000).toISOString())}:
-            </p>
-          )}
-          {last && <Outcome of={last} />}
-          {!last && !problem && (
-            <>
-              <p className="m-0">You have approved no wave here since the engine started.</p>
-              <Links>
-                <Waits />
-              </Links>
-            </>
-          )}
-        </>
-      )}
+      {({ last, problem }) => {
+        // Until the engine answers with what came of this visit's own code, nothing else passes for it.
+        const lost = sent && last?.round !== sent.state;
+        return (
+          <>
+            <RefusedCallout problem={problem} />
+            {lost && (
+              <>
+                <Callout tone="warning">
+                  The engine has no outcome of the approval you just gave at GitHub. See whether its wave still waits,
+                  and approve it again if so.
+                </Callout>
+                <Links>
+                  <Waits />
+                  <Grants />
+                </Links>
+                {last && <h2 className="m-0 font-display text-lg font-extrabold">An earlier approval of yours</h2>}
+              </>
+            )}
+            {last && <Outcome of={last} />}
+            {!last && !lost && (
+              <>
+                <p className="m-0">You have approved no wave here since the engine started.</p>
+                <Links>
+                  <Waits />
+                </Links>
+              </>
+            )}
+          </>
+        );
+      }}
     </Reading>
   );
 }

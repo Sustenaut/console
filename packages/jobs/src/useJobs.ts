@@ -1,5 +1,5 @@
 // The jobs and their runs, read and kept fresh for a page that starts them: looked at again while
-// something moves, and the jobs once more when a run ends, since one may be startable again.
+// something moves, the jobs once more when a run ends, and now and then while one can't be started.
 import type { Service } from "@console/contract";
 import { useFresh } from "@console/contract/fresh";
 import { useEffect, useMemo, useRef } from "react";
@@ -11,7 +11,10 @@ import { going } from "./words";
  *  a run ended, to read again what it may have changed. */
 export function useJobs(service: Service, every: number, ended?: () => void) {
   const client = useMemo(() => clientOf(service), [service]);
-  const jobs = useFresh(service, "jobs", client.jobs);
+  // What holds a job back can end after its last run did here: the engine asks GitHub once a minute.
+  const jobs = useFresh(service, "jobs", client.jobs, (it) =>
+    it.jobs.some((job) => job.blocked) ? every * 5 : undefined,
+  );
   const runs = useFresh(service, "runs", client.runs, (it) =>
     it.holds.length || it.operations.some(going) ? every : undefined,
   );

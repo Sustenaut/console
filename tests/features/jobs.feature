@@ -213,6 +213,13 @@ Feature: Jobs, inside the console
       Then the page says "Admin window of auth is on."
       And the button "Freeze" waits, saying "Admin window of auth is on."
 
+    Scenario: Its button comes back by itself, also when no run ends then
+      Given the job "freeze.start" is blocked: "A run of it is going: wait for it to end."
+      When they open "/jobs?tab=start&job=freeze.start"
+      Then the button "Freeze" waits, saying "A run of it is going: wait for it to end."
+      Given the job "freeze.start" is blocked: ""
+      Then the button "Freeze" can be pressed
+
     Scenario Outline: One that is going already leads to its run, from <page>
       Given the nightly is going
       When they open "<page>"

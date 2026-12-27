@@ -4,7 +4,7 @@ import { Reading, useFresh } from "@console/contract/fresh";
 import { EndedRuns, OneRun, going, runAt, useJobs } from "@console/jobs";
 import { OutLink, Panel, Tag } from "@sustenaut/ui";
 import { useMemo } from "react";
-import { WENT, clientOf, goes, moves, type Change } from "./client";
+import { WENT, besideCurrent, clientOf, goes, moves, type Change } from "./client";
 import { Start } from "./Start";
 
 const LATEST = 5; // the runs shown; all of them are in Jobs
@@ -30,7 +30,7 @@ export function OnePackage({ name, service, jobs, every, query: text, onQuery, o
   return (
     <Reading of={all} what="this package">
       {(found) => {
-        const p = found.packages.find((it) => it.name === name);
+        const p = besideCurrent(found.packages, of.runs.it?.operations).find((it) => it.name === name);
         if (!p) return <p className="m-0">There is no package called {name}.</p>;
         // A run that names the repository is about the package its jobs are of.
         const ours = p.by_hand && !p.jobs.length ? [p.name] : [p.name, p.repository];

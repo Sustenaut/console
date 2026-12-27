@@ -1,7 +1,7 @@
 // What the Releases pages ask the engine: its /console/releases (its packages.py).
 import type { Refused, Service } from "@console/contract";
 import { refusal } from "@console/contract/fresh";
-import type { Values } from "@console/jobs";
+import { going, type Run, type Values } from "@console/jobs";
 
 export type Change = { category: string; change: string };
 export type Package = {
@@ -15,7 +15,7 @@ export type Package = {
   internal: Change[];
   /** One of several in its repository: no wave takes it. */
   by_hand: boolean;
-  /** The wave that would take it, 1 being the next; null when none would, or nobody can say. */
+  /** The wave that would take it, 1 being the next, and 0 the one going now; null when none would, or nobody can say. */
   wave: number | null;
   /** The packages that wait too and must go before it. */
   after: string[];
@@ -64,6 +64,34 @@ export const clientOf = ({ get, post }: Service) => {
   };
 };
 
+/** The packages with those of a wave that goes, or waits for its approval, in wave 0, and the waves
+ *  after it counted from there. The engine's forecast doesn't know of a wave under way: until it is
+ *  out, a package of it is still in the next one. One left out of the wave stays in the forecast. */
+export function besideCurrent(packages: Package[], runs: Run[] = []): Package[] {
+  const current = new Map(
+    runs
+      .filter((r) => r.kind === "wave" && going(r))
+      .flatMap((r) => r.steps.filter((s) => s.state !== "stopped" && s.state !== "failed"))
+      .map((s) => s.name.split(" ") as [string, string]),
+  );
+  // What waits in one whose new version is out came later than the wave.
+  const taken = (p: Package) => p.waits.length > 0 && current.has(p.name) && current.get(p.name) !== p.version;
+  // The engine's own numbers, its limit on a wave's size included.
+  if (!packages.some(taken)) return packages;
+  const by = new Map(packages.map((p) => [p.name, p]));
+  // `after` holds all that must go first, however far down.
+  const left = (p: Package): number =>
+    1 +
+    Math.max(
+      0,
+      ...p.after
+        .flatMap((name) => by.get(name) ?? [])
+        .filter((it) => !taken(it))
+        .map(left),
+    );
+  return packages.map((p) => ({ ...p, wave: taken(p) ? 0 : p.wave && left(p) }));
+}
+
 /** It changes without a run of the console: a release publishes by itself. */
 export const moves = ({ packages, problem }: Packages) =>
   !!problem || packages.some((p) => p.published.some((it) => it.state === "running"));
@@ -77,6 +105,7 @@ export const count = (n: number) => `${n} change${n === 1 ? "" : "s"} wait${n ==
 /** When a package with something to release goes, in words. */
 export function goes({ by_hand, wave, after }: Package, problem: string): string {
   if (by_hand) return "Released by hand";
+  if (wave === 0) return "Goes in the current wave";
   if (wave === 1) return "Goes in the next wave";
   if (wave) return `Goes in wave ${wave}${after.length ? `, after ${listed(after)}` : ""}`;
   if (problem) return "Nobody can say which wave yet";

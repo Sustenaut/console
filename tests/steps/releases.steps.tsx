@@ -364,3 +364,32 @@ Then("the page shows an earlier approval, of {string}", async (_: World, wave: s
   await screen.findByRole("heading", { name: "An earlier approval of yours" });
   expect(screen.getByText(new RegExp(`^Wave ${wave}, .*\\b27\\b`))).toBeTruthy();
 });
+Given(
+  /^a wave of base and tool is "([^"]*)"(, and left tool out)?$/,
+  (world: World, state: Run["state"], out?: string) => {
+    world.runs = [
+      run("wave:w1", "Release wave of 2 packages", {
+        state,
+        about: ["base", "tool"],
+        steps: [
+          { name: "base 1.1.0", state: "running" },
+          { name: "tool 1.1.0", state: out ? "stopped" : "waiting" },
+        ],
+      }),
+    ];
+  },
+);
+Given("a wave of tool alone is running", (world: World) => {
+  world.runs = [
+    run("wave:w1", "Release wave of 1 package", {
+      about: ["tool"],
+      steps: [{ name: "tool 1.1.0", state: "running" }],
+    }),
+  ];
+});
+Given("shop comes after tool alone", (world: World) => {
+  of(world, "shop").after = ["tool"];
+});
+Given("tool is out at the version of the wave, with a newer change", (world: World) => {
+  of(world, "tool").version = "1.1.0";
+});

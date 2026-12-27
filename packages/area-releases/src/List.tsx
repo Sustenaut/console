@@ -4,7 +4,7 @@ import { Reading, useFresh } from "@console/contract/fresh";
 import { OneRun, going, runAt, useJobs } from "@console/jobs";
 import { Callout, Field, FilterBar, Panel, inputClass } from "@sustenaut/ui";
 import { useMemo } from "react";
-import { clientOf, count, goes, listed, moves, pageOf, type Package, type Packages } from "./client";
+import { besideCurrent, clientOf, count, goes, listed, moves, pageOf, type Package, type Packages } from "./client";
 import { Start } from "./Start";
 
 function Row({ of: p, problem }: { of: Package; problem: string }) {
@@ -37,15 +37,17 @@ function Row({ of: p, problem }: { of: Package; problem: string }) {
 
 /** The packages of each wave to come. */
 function Waves({ packages }: { packages: Package[] }) {
-  const waves: string[][] = [];
-  for (const p of packages) if (p.wave) (waves[p.wave - 1] ??= []).push(p.name);
+  const waves = new Map<number, string[]>();
+  for (const { name, wave } of packages) if (wave !== null) waves.set(wave, [...(waves.get(wave) ?? []), name]);
   return (
     <ol aria-label="Waves to come" className="m-0 flex list-none flex-col gap-1 p-0">
-      {waves.map((names, n) => (
-        <li key={n}>
-          <strong>{n ? `Wave ${n + 1}` : "Next wave"}</strong>: {listed(names)}
-        </li>
-      ))}
+      {[...waves]
+        .sort(([a], [b]) => a - b)
+        .map(([n, names]) => (
+          <li key={n}>
+            <strong>{["Current wave", "Next wave"][n] ?? `Wave ${n}`}</strong>: {listed(names)}
+          </li>
+        ))}
     </ol>
   );
 }
@@ -58,7 +60,7 @@ function Next({ found, children }: { found: Packages; children: React.ReactNode 
         {found.packages.length > 0 && !found.problem && waiting.every((p) => p.by_hand) && (
           <p className="m-0">{waiting.length ? "What waits is released by hand." : "Every change is released."}</p>
         )}
-        {waiting.some((p) => p.wave) && (
+        {waiting.some((p) => p.wave !== null) && (
           <>
             <Waves packages={waiting} />
             <p className="m-0 text-sm text-muted">
@@ -88,7 +90,8 @@ export function PackageList({ service, jobs, every, query: text, onQuery, onGo }
   const now = of.runs.it?.operations.filter((r) => r.area === "releases" && going(r)) ?? [];
   return (
     <Reading of={all} what="the packages">
-      {(found) => {
+      {(read) => {
+        const found = { ...read, packages: besideCurrent(read.packages, of.runs.it?.operations) };
         const shown = found.packages
           .filter((p) => p.name.toLowerCase().includes(find.trim().toLowerCase()) && (!show || p.waits.length))
           .sort((a, b) => (a.wave ?? 99) - (b.wave ?? 99) || b.waits.length - a.waits.length);

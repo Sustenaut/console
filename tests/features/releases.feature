@@ -17,6 +17,42 @@ Feature: Releases, inside the console
       And the package "shop" says "Not released yet"
       And the package "rest" says "Nothing waits"
 
+    Scenario Outline: A wave under way is the current one, and the next comes after it
+      Given a wave of base and tool is "<state>"
+      When they open "/releases"
+      Then the waves to come are "Current wave: base and tool; Next wave: shop"
+      And the package "tool" says "2 changes wait. Goes in the current wave."
+      And the package "shop" says "1 change waits. Goes in the next wave."
+      When they open "/releases/tool"
+      Then the page says "Goes in the current wave."
+
+      Examples:
+        | state   |
+        | waiting |
+        | running |
+
+    Scenario: A package that the wave left out goes in the next one
+      Given a wave of base and tool is "running", and left tool out
+      When they open "/releases"
+      Then the waves to come are "Current wave: base; Next wave: tool; Wave 2: shop"
+
+    Scenario: What waited only for the current wave goes in the next one, beside what is due already
+      Given a wave of tool alone is running
+      And shop comes after tool alone
+      When they open "/releases"
+      Then the waves to come are "Current wave: tool; Next wave: base and shop"
+
+    Scenario: A package that is out already, with a newer change
+      Given a wave of tool alone is running
+      And tool is out at the version of the wave, with a newer change
+      When they open "/releases"
+      Then the waves to come are "Next wave: base and tool; Wave 2: shop"
+
+    Scenario: A wave that ended is not the current one
+      Given a wave of base and tool is "failed"
+      When they open "/releases"
+      Then the waves to come are "Next wave: base and tool; Wave 2: shop"
+
     Scenario: Found by name, and only those with something to release
       When they open "/releases"
       And they choose "Those with something to release" as "Show"

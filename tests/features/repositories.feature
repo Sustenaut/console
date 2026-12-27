@@ -109,3 +109,105 @@ Feature: Repositories, inside the console
     Scenario: One that nobody knows
       When they open "/repositories/Sustenaut/nothing"
       Then the page says "There is no repository called Sustenaut/nothing."
+
+  Rule: Changing what is switched on
+
+    Background:
+      Given the engine can change the settings
+
+    Scenario: The exact change is shown, and only the press after it starts it
+      When they open "/repositories/Sustenaut/auth"
+      And they press "Change the settings"
+      Then the field "Project" still holds "sustenaut"
+      And the field "Main is protected" still holds "on"
+      And the field "Update merged by the nightly" still holds "off"
+      When they choose "None" as "Project"
+      And they type "It stands alone" as "Why"
+      And they press "Show the change"
+      Then the page says "Project: sustenaut → none"
+      And the page says "It merges itself once its checks pass."
+      When they confirm with "Change it"
+      Then the page is headed "Settings of auth"
+      And the settings asked for are '{"repository":"Sustenaut/auth","project":"-","name":"","protect":"on","queue":"off","reason":"It stands alone"}'
+
+    Scenario: Left at the question, everything filled in stays
+      When they open "/repositories/Sustenaut/auth?job=repositories.settings"
+      And they choose "None" as "Project"
+      And they type "It stands alone" as "Why"
+      And they press "Show the change"
+      And they confirm with "Cancel"
+      Then the dialog is gone
+      And the field "Project" still holds "-"
+      And the field "Why" still holds "It stands alone"
+      And no settings were asked for
+
+    Scenario Outline: The engine says no to <what>
+      Given the engine says no to <what>: "Nothing would change"
+      When they open "/repositories/Sustenaut/auth?job=repositories.settings"
+      And they type "To see" as "Why"
+      And they press "Show the change"
+      And they answer the question, if there is one
+      Then the page says "Nothing would change"
+      And the field "Why" still holds "To see"
+
+      Examples:
+        | what         |
+        | the question |
+        | the start    |
+
+    Scenario: From Jobs, the choices open with what the chosen repository has
+      When they open "/jobs?tab=start&job=repositories.settings"
+      Then the field "Main is protected" waits for the one above
+      When they choose "auth" as "Of"
+      Then the field "Main is protected" still holds "on"
+      When they choose "Off" as "Main is protected"
+      And they choose "notes" as "Of"
+      Then the field "Main is protected" still holds "off"
+      When they choose "auth" as "Of"
+      Then the field "Main is protected" still holds "on"
+
+    Scenario: A change is cancelled while its pull request is open
+      Given a change of the settings of auth waits for its checks
+      When they open "/repositories/Sustenaut/auth"
+      And they press "Cancel this change"
+      Then the page says "Cancelling: its pull request is being closed"
+
+  Rule: Putting an earlier change back
+
+    Background:
+      Given the engine can change the settings
+
+    Scenario Outline: Only what that change made, and what the form can't put back is said
+      Given the latest change was from <before> to <after>
+      When they open "/repositories/Sustenaut/auth"
+      And they press "Put back"
+      Then the field "Project" still holds "<project>"
+      And the field "New project" still holds "<name>"
+      And the field "Main is protected" still holds "<protect>"
+      And the field "Why" still holds "Put back: Change 7"
+      And the page <says> "What the engine keeps in place, and the variables, stay as they are."
+
+      Examples:
+        | before                                  | after                                          | project   | name | protect | says         |
+        | "sustenaut board govern deploy"         | "sustenaut board protect govern deploy"        | sustenaut |      | off     | does not say |
+        | "- board protect govern deploy"         | "sustenaut board protect govern deploy"        | -         |      | on      | does not say |
+        | "pub board protect govern"              | "sustenaut board protect govern deploy"        | pub       |      | on      | says         |
+        | "gone board protect govern deploy"      | "sustenaut board protect govern deploy"        | +         | gone | on      | does not say |
+
+    Scenario Outline: Nothing to put back
+      Given the latest change was from <before> to <after>
+      When they open "/repositories/Sustenaut/auth"
+      Then the page says "Change 7"
+      And there is no button "Put back"
+
+      Examples:
+        | before                                  | after                                   |
+        | "sustenaut board protect govern"        | "sustenaut board protect govern deploy" |
+        | "sustenaut board protect govern deploy" | "sustenaut board govern deploy"         |
+
+    Scenario: Not offered while the engine can't take it
+      Given the latest change was from "- board" to "sustenaut board"
+      And the engine can't change the settings now
+      When they open "/repositories/Sustenaut/auth"
+      Then the page says "Change 7"
+      And there is no button "Put back"

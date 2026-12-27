@@ -2,9 +2,16 @@
 // as its own /console/repositories does.
 import type { Job, Run } from "@console/jobs";
 import { screen, waitFor, within } from "@testing-library/react";
-import { Given, Then, type DataTable } from "quickpickle";
+import type { UserEvent } from "@testing-library/user-event";
+import { Given, Then, When, type DataTable } from "quickpickle";
 import { expect } from "vitest";
-import type { Changes, Repositories, Repository, Settings } from "../../packages/area-repositories/src/client";
+import {
+  SETTINGS,
+  type Changes,
+  type Repositories,
+  type Repository,
+  type Settings,
+} from "../../packages/area-repositories/src/client";
 import { names, service } from "./serving";
 
 type World = {
@@ -14,6 +21,10 @@ type World = {
   repositories: Repositories;
   history: Changes;
   runs: Run[];
+  jobs: Job[];
+  no: Record<string, string>;
+  asked: string[];
+  user: UserEvent;
 };
 
 const DEPLOY = "repository.deploy";
@@ -86,6 +97,56 @@ const run = (id: string, title: string, more: Partial<Run>): Run => ({
   ...more,
 });
 
+const onOff = ["On", "Off"].map((label) => ({ value: label.toLowerCase(), label, max: {} }));
+const has = (auth: string, notes: string) => ({
+  by: "repository",
+  values: { [at("auth")]: auth, [at("notes")]: notes },
+});
+const settingsJob: Job = {
+  ...job,
+  id: SETTINGS,
+  title: "Change a repository's settings",
+  area: "repositories",
+  asks_first: true,
+  asks: [
+    job.asks[0],
+    {
+      name: "project",
+      kind: "choice",
+      label: "Project",
+      help: "",
+      options: [
+        ["-", "None"],
+        ["pub", "pub"],
+        ["sustenaut", "sustenaut"],
+        ["+", "A new one, named below"],
+      ].map(([value, label]) => ({ value, label, max: {} })),
+      now: has("sustenaut", "sustenaut"),
+    },
+    { name: "name", kind: "text", label: "New project", help: "", max: 40, optional: true },
+    { name: "protect", kind: "choice", label: "Main is protected", help: "", options: onOff, now: has("on", "off") },
+    {
+      name: "queue",
+      kind: "choice",
+      label: "Update merged by the nightly",
+      help: "",
+      options: onOff,
+      now: has("off", "off"),
+    },
+    { name: "reason", kind: "text", label: "Why", help: "", max: 200 },
+  ],
+  question: { title: "", lines: [], note: "", confirm: "Show the change" },
+};
+const changing = () =>
+  run("settings:c1", "Settings of auth", {
+    kind: "settings",
+    area: "repositories",
+    action: SETTINGS,
+    step: "Its pull request is open: it merges once its checks pass",
+    journal: "https://github.com/Sustenaut/release-state/pull/9",
+    can: [{ do: "withdraw", title: "Cancel this change" }],
+  });
+
 const changed = (n: number, before: Settings | null, after: Settings | null) => ({
   sha: `s${n}`,
   url: `https://github.com/Sustenaut/release-state/commit/s${n}`,
@@ -101,7 +162,27 @@ function answer(world: World, what: string): unknown {
   if (path === "/console/repositories") return world.repositories;
   if (path === `/console/repositories/${at("auth")}/changes`) return world.history;
   if (path.endsWith("/changes")) return { changes: [], problem: "" };
-  if (path === "/console/jobs") return { jobs: [job], problem: "" };
+  if (path === "/console/jobs") return { jobs: world.jobs, problem: "" };
+  if (path === `/console/jobs/${SETTINGS}/question`)
+    return {
+      seen: "s1",
+      question: {
+        title: "Change the settings of auth?",
+        lines: ["Project: sustenaut → none"],
+        note: "It merges itself once its checks pass.",
+        confirm: "Change it",
+      },
+    };
+  if (path === `/console/jobs/${SETTINGS}/start`) {
+    world.runs = [changing()];
+    return { run: world.runs[0] };
+  }
+  if (path.endsWith("/withdraw")) {
+    Object.assign(world.runs[0], { can: [], step: "Cancelling: its pull request is being closed" });
+    return { run: world.runs[0] };
+  }
+  const one = world.runs.find((it) => path === `/console/jobs/runs/${it.id}`);
+  if (one) return { run: one };
   if (path === "/console/jobs/runs") return { operations: world.runs, holds: [] };
 }
 
@@ -128,9 +209,12 @@ Given("the engine knows auth, pubsec, notes and lab", async (world: World) => {
       changed(1, old, settings("", "board")),
     ],
   };
-  world.runs = [];
+  Object.assign(world, { runs: [], jobs: [job], no: {}, asked: [] });
   const token = "dana.access.token";
-  const { at: engine, stop } = await service((what) => {
+  const { at: engine, stop } = await service((what, sent) => {
+    const no = world.no[what.split("/").at(-1)!];
+    if (what.startsWith("POST") && no) return { status: 409, body: JSON.stringify({ refused: no }) };
+    if (what.endsWith("/start")) world.asked.push(sent);
     const body = answer(world, what);
     return { status: body ? 200 : 404, body: JSON.stringify(body ?? {}) };
   }, token);
@@ -165,6 +249,36 @@ Given("a run about auth is going, and one ended", (world: World) => {
     run("repository-job:d1", "Check auth", ended),
     run("repository-job:d0", "Check notes", { ...ended, about: [at("notes")] }),
   ];
+});
+
+Given("the engine can change the settings", (world: World) => {
+  world.jobs = [job, settingsJob];
+  world.history.changes = [];
+});
+Given("the engine can't change the settings now", (world: World) => {
+  world.jobs = [job, { ...settingsJob, blocked: "The state.json could not be read." }];
+});
+Given("the engine says no to the {word}: {string}", (world: World, what: string, no: string) => {
+  world.no[what] = no;
+});
+Given("a change of the settings of auth waits for its checks", (world: World) => {
+  world.runs = [changing()];
+});
+Given("the latest change was from {string} to {string}", (world: World, before: string, after: string) => {
+  const [was, is] = [before, after].map((said) => {
+    const [project, ...on] = said.split(" ");
+    return settings(project === "-" ? "" : project, on.join(" "), ["KEYCLOAK_URL"]);
+  });
+  world.history.changes = [changed(7, was, is)];
+});
+When("they answer the question, if there is one", async (world: World) => {
+  if (!world.no.question) await world.user.click(await screen.findByRole("button", { name: "Change it" }));
+});
+Then("the settings asked for are {string}", (world: World, said: string) => {
+  expect(world.asked.map((it) => JSON.parse(it) as unknown)).toEqual([{ values: JSON.parse(said), seen: "s1" }]);
+});
+Then("no settings were asked for", (world: World) => {
+  expect(world.asked).toEqual([]);
 });
 
 const links = (list: HTMLElement) =>

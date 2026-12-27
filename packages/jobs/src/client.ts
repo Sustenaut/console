@@ -1,6 +1,6 @@
 // What the pages ask the engine about jobs, as paths below its /console/jobs (its catalogue.py).
 import { Refused, type Service } from "@console/contract";
-import type { Jobs, Run, Runs, Values } from "./types";
+import type { Jobs, Question, Run, Runs, Values } from "./types";
 
 /** A run's id in an address: its colon may stand as it is there. */
 const named = (id: string) => encodeURIComponent(id).replace("%3A", ":");
@@ -21,7 +21,10 @@ export const clientOf = ({ get, post }: Service) => ({
   runs: () => get<Runs>("/runs"),
   /** One run, with all there is about it. */
   run: (id: string) => get<{ run: Run }>(`/runs/${named(id)}`).then(({ run }) => run),
-  start: (job: string, values: Values) => post<{ run: Run }>(`/${job}/start`, { values }).then(({ run }) => run),
+  /** What a person is asked before a job that `asks_first`; its start sends back what they had `seen`. */
+  question: (job: string, values: Values) => post<{ question: Question; seen: string }>(`/${job}/question`, { values }),
+  start: (job: string, values: Values, seen?: string) =>
+    post<{ run: Run }>(`/${job}/start`, { values, seen }).then(({ run }) => run),
   /** One of what the run says it `can` be asked now, with what that says to `send`. An answer may
    *  `go` on at GitHub, where the person says yes themselves. */
   ask: (run: Run, what: string, send = {}) =>

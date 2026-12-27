@@ -3,7 +3,7 @@
 import { Button } from "@sustenaut/ui";
 import { runAt } from "./client";
 import { StartJob } from "./StartJob";
-import type { Job, Values } from "./types";
+import type { Values } from "./types";
 import type { useJobs } from "./useJobs";
 import { only } from "./words";
 
@@ -15,8 +15,9 @@ export function StartHere({
   onChoose,
   onGo,
 }: {
-  /** Which jobs, what is known of each already, and what it is called here if not by its own title. */
-  offers: { id: string; values: Values; title?: string }[];
+  /** Which jobs, what is known of each already, and what it is called here if not by its own title.
+   *  `fill` is what its form opens with. */
+  offers: { id: string; values: Values; title?: string; fill?: Values }[];
   of: ReturnType<typeof useJobs>;
   every: number;
   /** The id of the job whose form is open, "" for none. */
@@ -25,17 +26,18 @@ export function StartHere({
   onGo: (to: string) => void;
 }) {
   const { client, jobs, runs, answered } = of;
-  const there = offers.flatMap(({ id, values, title }) => {
+  const there = offers.flatMap(({ id, values, title, fill }) => {
     const job = jobs.it?.jobs.find((j) => j.id === id);
-    return job ? [{ ...only(job, values), title: title ?? job.title }] : [];
+    return job ? [{ ...only(job, values), title: title ?? job.title, fill }] : [];
   });
-  const open: Job | undefined = there.find((job) => job.id === chosen);
+  const open = there.find((job) => job.id === chosen);
   if (open)
     return (
       <div className="flex flex-col gap-4">
         <StartJob
-          key={open.id}
+          key={`${open.id} ${open.fill !== undefined}`}
           job={open}
+          fill={open.fill}
           runs={runs.it?.operations}
           client={client}
           every={every}

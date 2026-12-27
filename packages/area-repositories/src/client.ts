@@ -88,6 +88,32 @@ export const clientOf = ({ get }: Service) => ({
   changes: (repository: string) => get<Changes>(`/${repository}/changes`),
 });
 
+/** The job that changes a repository's settings (the engine's settings_changes.py). */
+export const SETTINGS = "repositories.settings";
+const CHANGED_HERE = ["board", "protect", "govern", "queue"] as const;
+
+/** What puts a change back, as that job's form takes it: only what this change made, and only where it
+ *  still differs from what there was. Undefined when nothing is left to put back. */
+export function backTo({ before, after, title }: Change, now: Settings, projects: string[]): Values | undefined {
+  if (!before || !after) return undefined;
+  const fill: Values = Object.fromEntries(
+    CHANGED_HERE.filter((key) => before[key] !== after[key] && now[key] !== before[key]).map((key) => [
+      key,
+      before[key] ? "on" : "off",
+    ]),
+  );
+  const was = before.project;
+  if (was !== after.project && was !== now.project)
+    Object.assign(
+      fill,
+      !was ? { project: "-" } : projects.includes(was) ? { project: was } : { project: "+", name: was },
+    );
+  return Object.keys(fill).length ? { ...fill, reason: `Put back: ${title}`.slice(0, 200) } : undefined;
+}
+/** It also changed what the console doesn't: that stays as it is now. */
+export const more = ({ before, after }: Change) =>
+  before?.deploy !== after?.deploy || String(before?.variables) !== String(after?.variables);
+
 const list = new Intl.ListFormat("en-GB");
 const sentence = (said: string) => said[0].toUpperCase() + said.slice(1);
 

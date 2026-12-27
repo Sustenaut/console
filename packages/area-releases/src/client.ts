@@ -1,5 +1,6 @@
 // What the Releases pages ask the engine: its /console/releases (its packages.py).
-import type { Service } from "@console/contract";
+import type { Refused, Service } from "@console/contract";
+import { refusal } from "@console/contract/fresh";
 import type { Values } from "@console/jobs";
 
 export type Change = { category: string; change: string };
@@ -27,7 +28,41 @@ export type Package = {
 export type Packages = { packages: Package[]; jobs: string[]; problem: string };
 
 export const pageOf = (name: string) => `/releases/${encodeURIComponent(name)}`;
-export const clientOf = ({ get }: Service) => ({ all: () => get<Packages>("") });
+
+/** How the person's last approval of a wave in the console went (the engine's consents.py). */
+export type Approval = {
+  /** The state GitHub sent back, used up by now: it says which press this came of. */
+  round: string;
+  /** The wave's id, without its kind. */
+  wave: string;
+  /** Its run on GitHub. */
+  url: string;
+  /** Seconds since 1970. */
+  at: number;
+  state: "approving" | "approved" | "refused" | "unknown";
+  /** Why, in words. */
+  said: string;
+  /** Who they are on GitHub. */
+  login: string;
+  /** What they authorised at GitHub may still stand. */
+  standing: boolean;
+  /** GitHub's own record of who decided on the run. */
+  record: { login: string; state: string; comment: string }[];
+};
+/** `problem` is why what GitHub sent now came to nothing, or its answer was lost: `last` may then be
+ *  an earlier one. */
+export type Approvals = { last: Approval | null; problem?: Refused };
+
+export const clientOf = ({ get, post }: Service) => {
+  const last = () => get<Approvals>("/approval");
+  return {
+    all: () => get<Packages>(""),
+    last,
+    /** Gives the engine what GitHub sent the person back with. It can be used once. */
+    approve: (sent: { code: string; state: string }) =>
+      post<Approvals>("/approval", sent).catch(async (e) => ({ ...(await last()), problem: refusal(e) })),
+  };
+};
 
 /** It changes without a run of the console: a release publishes by itself. */
 export const moves = ({ packages, problem }: Packages) =>

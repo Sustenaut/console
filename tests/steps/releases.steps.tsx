@@ -4,7 +4,7 @@ import type { Job, Run } from "@console/jobs";
 import { screen, waitFor, within } from "@testing-library/react";
 import { Given, Then, When } from "quickpickle";
 import { expect } from "vitest";
-import type { Package, Packages } from "../../packages/area-releases/src/client";
+import type { Approval, Package, Packages } from "../../packages/area-releases/src/client";
 import { names, service } from "./serving";
 
 type World = {
@@ -15,6 +15,15 @@ type World = {
   found: Packages;
   runs: Run[];
   jobs: Job[];
+  approval: Approval | null;
+  /** Where the press leads. */
+  go: string;
+  /** What GitHub's code is refused with, and the status of that. */
+  no?: [number, string];
+  /** What the engine answers a look at the last approval with, while it can't. */
+  blind?: number;
+  /** What came of the code, when it is of an older press than the last approval. */
+  older?: Approval;
 };
 
 const ME = "dana@example.org";
@@ -115,8 +124,31 @@ const jobs = [
   }),
 ];
 
+const RUN = "https://github.com/Sustenaut/controlplane/actions/runs/7";
+const approval = (more: Partial<Approval>): Approval => ({
+  round: "s0",
+  wave: "w1",
+  url: RUN,
+  at: Date.parse("2026-12-27T05:00:00Z") / 1000,
+  state: "approved",
+  said: "",
+  login: "",
+  standing: false,
+  record: [],
+  ...more,
+});
+const APPROVED = { login: "dana-gh", state: "approved", comment: "Approved in the console" };
+
 function answer(world: World, what: string): unknown {
   const [method, path] = what.split(/[ ?]/);
+  if (path === "/console/releases/approval") {
+    if (method === "GET" && world.blind) return undefined;
+    if (method === "POST" && world.older) return { format: "wave-approval/1", last: world.older };
+    if (method === "POST" && !world.no) world.approval = approval({ round: "s1", state: "approving" });
+    const said = { format: "wave-approval/1", last: world.approval };
+    return method === "POST" && world.no ? undefined : said;
+  }
+  if (path.endsWith("/approve")) return { run: world.runs[0], go: world.go };
   if (path === "/console/operations") return { format: "operations/1", operations: world.runs };
   if (path === "/console/releases") return world.found;
   if (path === "/console/jobs") return { jobs: world.jobs, problem: "" };
@@ -144,6 +176,10 @@ Given("base, tool and shop wait to be released, and rest does not", async (world
   };
   world.runs = [];
   world.jobs = jobs;
+  world.approval = null;
+  world.no = undefined;
+  world.blind = undefined;
+  world.older = undefined;
   const token = "dana.access.token";
   const {
     at: engine,
@@ -151,7 +187,8 @@ Given("base, tool and shop wait to be released, and rest does not", async (world
     stop,
   } = await service((what) => {
     const body = answer(world, what);
-    return { status: body ? 200 : 404, body: JSON.stringify(body ?? {}) };
+    const [status, refused] = world.no && what.startsWith("POST /console/releases/approval") ? world.no : [404, ""];
+    return { status: body ? 200 : status, body: JSON.stringify(body ?? { refused }) };
   }, token);
   Object.assign(world, { services: { convergence: engine }, asked });
   world.stops.push(stop);
@@ -268,3 +305,62 @@ Then("the wave asked for is of {string}", (world: World, name: string) =>
     ),
   ),
 );
+
+Given("the wave of tool can be approved here, at {string}", (world: World, go: string) => {
+  world.go = go;
+  world.runs = [
+    run("wave:w1", "Release wave of 1 package", {
+      state: "waiting",
+      step: "Waits for approval on GitHub",
+      action: "wave.start",
+      about: ["tool"],
+      journal: RUN,
+      can: [
+        {
+          do: "approve",
+          title: "Approve this wave",
+          send: { sha256: "ab12" },
+          question: {
+            title: "Release tool 1.1.0, signed with your key?",
+            confirm: "Continue to GitHub",
+            type: "",
+            lines: ["GitHub asks you to authorise Sustenaut console approvals, and brings you back here."],
+          },
+        },
+      ],
+    }),
+  ];
+});
+When("GitHub has the approval on record", (world: World) => {
+  world.approval = approval({ round: "s1", login: "dana-gh", record: [APPROVED] });
+});
+Given("their last approval was {string}, saying {string}", (world: World, state: Approval["state"], said: string) => {
+  world.approval = approval({ state, said });
+});
+Given("their last approval was taken, but may still stand at GitHub", (world: World) => {
+  world.approval = approval({ login: "dana-gh", record: [APPROVED], standing: true });
+});
+Given("the engine answers GitHub's code with {int} {string}", (world: World, status: number, said: string) => {
+  world.no = [status, said];
+});
+Given("the last approval can't be read", (world: World) => {
+  world.blind = 503;
+});
+When("the last approval can be read again", (world: World) => {
+  world.blind = undefined;
+});
+Given("a newer approval of theirs was taken", (world: World) => {
+  world.approval = approval({ round: "s2", login: "dana-gh", record: [APPROVED] });
+  world.older = approval({ round: "s1", state: "refused", said: "A newer press took its place." });
+});
+Then("the engine was given GitHub's code once", async (world: World) => {
+  const call = `POST /console/releases/approval ${JSON.stringify({ code: "c1", state: "s1" })}`;
+  await waitFor(() => expect(world.asked.filter((a) => a.startsWith("POST"))).toEqual([call]));
+});
+Then("the engine was given no code", (world: World) => {
+  expect(world.asked.filter((a) => a.startsWith("POST"))).toEqual([]);
+});
+Then("the page shows an earlier approval, of {string}", async (_: World, wave: string) => {
+  await screen.findByRole("heading", { name: "An earlier approval of yours" });
+  expect(screen.getByText(new RegExp(`^Wave ${wave}, .*\\b27\\b`))).toBeTruthy();
+});

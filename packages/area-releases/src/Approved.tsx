@@ -1,5 +1,6 @@
 // /releases/approved: where GitHub sends a person back to who approves a wave here. What it sent is
-// given to the engine once; then, and whenever the page is opened again, how it went.
+// given to the engine once. An approval GitHub took leads on to the wave; for any other, and whenever
+// the page is opened again, how it went.
 import type { AreaProps } from "@console/contract";
 import { Reading, RefusedCallout, useFresh } from "@console/contract/fresh";
 import { day, runAt } from "@console/jobs";
@@ -66,7 +67,7 @@ function Outcome({ of }: { of: Approval }) {
   );
 }
 
-function Last({ service, every, sent }: AreaProps & { sent?: { code: string; state: string } }) {
+function Last({ service, every, onGo, sent }: AreaProps & { sent?: { code: string; state: string } }) {
   const client = useMemo(() => clientOf(service), [service]);
   const once = useRef(sent); // GitHub's code works once: every later read asks how it went
   const read = useFresh(
@@ -79,6 +80,14 @@ function Last({ service, every, sent }: AreaProps & { sent?: { code: string; sta
     },
     (it) => (it.last?.state === "approving" ? every : undefined),
   );
+  const now = read.it?.last;
+  const on =
+    sent && now?.round === sent.state && now.state === "approved" && !now.said && !now.standing
+      ? runAt(`wave:${now.wave}`)
+      : undefined;
+  useEffect(() => {
+    if (on) onGo(on);
+  }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Reading of={read} what="how your approval went">
       {({ last, problem }) => {

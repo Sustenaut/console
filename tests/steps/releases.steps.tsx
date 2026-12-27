@@ -353,6 +353,9 @@ Given("a newer approval of theirs was taken", (world: World) => {
   world.approval = approval({ round: "s2", login: "dana-gh", record: [APPROVED] });
   world.older = approval({ round: "s1", state: "refused", said: "A newer press took its place." });
 });
+Given("what they authorise for this approval may still stand", (world: World) => {
+  world.older = approval({ round: "s1", login: "dana-gh", record: [APPROVED], standing: true });
+});
 Then("the engine was given GitHub's code once", async (world: World) => {
   const call = `POST /console/releases/approval ${JSON.stringify({ code: "c1", state: "s1" })}`;
   await waitFor(() => expect(world.asked.filter((a) => a.startsWith("POST"))).toEqual([call]));

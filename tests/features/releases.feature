@@ -256,20 +256,32 @@ Feature: Releases, inside the console
         | https://github.com/login/oauth/authorizes?         |
         | javascript:alert(1)                                |
 
-    Scenario: GitHub sends them back, and its record is shown
+    Scenario: GitHub sends them back, and they are led on to the wave
+      Given the wave of tool can be approved here, at "https://github.com/login/oauth/authorize?client_id=a&state=s1"
       When they open "/releases/approved?code=c1&state=s1"
       Then the address is "/releases/approved"
       And the page is headed "Your approval"
       And the page says "Approving the wave"
       And the engine was given GitHub's code once
       When GitHub has the approval on record
+      Then the address is "/jobs/runs/wave:w1"
+
+    Scenario: Their last approval can be looked at again, with GitHub's record
+      Given GitHub has the approval on record
+      When they open "/releases/approved"
       Then the page says "Approved by dana-gh on GitHub"
       And the page says "Wave w1, "
       And the page says "dana-gh: approved, “Approved in the console”"
       And the link "The wave, step by step" goes to "/jobs/runs/wave:w1"
       And the link "See it on GitHub" goes to "https://github.com/Sustenaut/controlplane/actions/runs/7" in a new tab
-      And the engine was given GitHub's code once
+      And the engine was given no code
       And there is no link "Apps you authorised at GitHub"
+
+    Scenario: They stay for what they must still do
+      Given what they authorise for this approval may still stand
+      When they open "/releases/approved?code=c1&state=s1"
+      Then the page says "What you authorised may still stand"
+      And the address is "/releases/approved"
 
     Scenario Outline: What came of it is said in words
       Given their last approval was "<state>", saying "<said>"

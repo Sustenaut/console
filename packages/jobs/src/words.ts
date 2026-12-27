@@ -23,6 +23,16 @@ export const needWords = (state: string) => ({ drift: "drifted", unknown: "not k
 export const fitting = (options: Option[], values: Values) =>
   options.filter(({ of = {} }) => Object.entries(of).every(([name, value]) => values[name] === value));
 
+/** What was given, with each choice that was left alone as it is now. */
+export const settled = (asks: Ask[], values: Values): Values => ({
+  ...values,
+  ...Object.fromEntries(
+    asks.flatMap((a) =>
+      a.kind === "choice" && a.now && !values[a.name] ? [[a.name, a.now.values[String(values[a.now.by])] ?? ""]] : [],
+    ),
+  ),
+});
+
 /** `{name}` in the engine's words, as what was given under that name: a choice by its label. */
 export const given = (said: string, asks: Ask[], values: Values) =>
   said.replace(/\{(\w+)\}/g, (_, name: string) => {

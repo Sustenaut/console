@@ -1,13 +1,13 @@
 // One job's form, made from what the service says it asks, and its start followed until it stands.
 import type { Refused } from "@console/contract";
 import { refusal, RefusedCallout } from "@console/contract/fresh";
-import { ActionForm, Callout, type ActionField } from "@sustenaut/ui";
+import { ActionForm, Callout, ConfirmDialog, type ActionField } from "@sustenaut/ui";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import type { Client } from "./client";
 import { Going } from "./Going";
 import { followed } from "./starting";
-import type { Ask, Job, Option, Run, Runs, Values } from "./types";
-import { day, fitting, given } from "./words";
+import type { Ask, Job, Option, Question, Run, Runs, Values } from "./types";
+import { day, fitting, given, settled } from "./words";
 
 /** A choice whose options depend on another field. The only one there is stands chosen, as it does when
  *  the form opens; one that no longer fits is dropped, and the person chooses again. */
@@ -37,12 +37,64 @@ function Depending({
   );
 }
 
+/** A choice that shows what there is now until the person makes another. One made for one thing is not
+ *  carried over to the next that is chosen above. */
+function AsNow({
+  of,
+  now,
+  value,
+  onChange,
+  options,
+  ...rest
+}: Omit<ComponentProps<"select">, "value" | "onChange"> & {
+  /** What is chosen in the field above, "" for nothing yet. */
+  of: string;
+  now?: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: Option[];
+}) {
+  const before = useRef(of);
+  useEffect(() => {
+    if (before.current !== of) onChange("");
+    before.current = of;
+  }, [of, onChange]);
+  return (
+    <select
+      {...rest}
+      aria-required
+      value={value || (now ?? "")}
+      disabled={now === undefined}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      {now === undefined && <option value="">Choose what is above first</option>}
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 /** What a job asks, as the form's fields; a choice made may lower the most another takes. */
 const fieldsOf =
   (asks: Ask[]) =>
   (values: Values): ActionField<Values>[] =>
     asks.map(({ name, label, help, ...ask }) => {
       const asked = { name, label, help: help || undefined };
+      if (ask.kind === "choice" && ask.now) {
+        const of = String(values[ask.now.by] ?? "");
+        const now = ask.now.values[of];
+        return {
+          ...asked,
+          optional: true, // left alone, it stays as it is
+          kind: "own",
+          draw: ({ value, onChange }) => (
+            <AsNow of={of} now={now} value={String(value)} onChange={onChange} options={ask.options} />
+          ),
+        };
+      }
       if (ask.kind === "choice" && ask.options.some((o) => o.of))
         return {
           ...asked,
@@ -55,6 +107,7 @@ const fieldsOf =
       if (ask.kind === "text")
         return {
           ...asked,
+          optional: ask.optional,
           check: (said: string) => (said.length > ask.max ? `Keep it to ${ask.max} characters.` : undefined),
         };
       const lowered = asks.flatMap((a) =>
@@ -63,14 +116,20 @@ const fieldsOf =
       return { ...asked, kind: "number", min: ask.min, max: Math.min(ask.max, ...lowered) };
     });
 
-/** What the form opens with: the only choice there is, and each number's usual value. */
-const startOf = (asks: Ask[]): Values =>
-  Object.fromEntries(
+/** What the form opens with: the only choice there is, and each number's usual value; or what the page
+ *  fills in. */
+const startOf = (asks: Ask[], fill: Values): Values => ({
+  ...Object.fromEntries(
     asks.map((a) => [
       a.name,
       a.kind === "number" ? a.start : a.kind === "choice" && a.options.length === 1 ? a.options[0].value : "",
     ]),
-  );
+  ),
+  ...fill,
+});
+
+/** The person left the question: the form stays as it was filled in. */
+const LEFT = Symbol("left");
 
 /** When it runs by itself. */
 export function When({ job }: { job: Job }) {
@@ -84,6 +143,7 @@ export function When({ job }: { job: Job }) {
 
 export function StartJob({
   job,
+  fill = {},
   runs,
   client,
   every,
@@ -92,6 +152,8 @@ export function StartJob({
   refused,
 }: {
   job: Job;
+  /** What the form opens with, for the fields the page knows. Read once. */
+  fill?: Values;
   /** The runs there are, for the ones of this job that are going. Undefined until they are read. */
   runs?: Run[];
   client: Client;
@@ -107,6 +169,7 @@ export function StartJob({
   const [problem, setProblem] = useState<Refused>();
   const [starting, setStarting] = useState<Run | true>();
   const [cancelled, setCancelled] = useState("");
+  const [asked, setAsked] = useState<{ question: Question; answer: (yes: boolean) => void }>();
   const here = useRef(false);
   useEffect(() => {
     here.current = true;
@@ -114,7 +177,7 @@ export function StartJob({
       here.current = false;
     };
   }, []);
-  const go = async (values: Values, signal: AbortSignal) => {
+  const go = async (values: Values, signal: AbortSignal, shown?: string) => {
     setProblem(undefined);
     setCancelled("");
     setStarting(true);
@@ -123,7 +186,7 @@ export function StartJob({
       seen(run, all);
     };
     try {
-      const first = await client.start(job.id, values);
+      const first = await client.start(job.id, values, shown);
       tell(first);
       const last = await followed(first, client, { signal, every, seen: tell, watched: () => here.current });
       if (!here.current) return;
@@ -134,6 +197,21 @@ export function StartJob({
       setStarting(undefined);
     }
   };
+  /** The engine is asked for the question first, where it makes one of what is there now. */
+  const submit = async (given: Values, signal: AbortSignal) => {
+    const values = settled(job.asks, given);
+    if (!job.asks_first) return go(values, signal);
+    setProblem(undefined);
+    setCancelled("");
+    const { question, seen } = await client.question(job.id, values);
+    try {
+      if (!(await new Promise<boolean>((answer) => setAsked({ question, answer })))) throw LEFT;
+      await go(values, signal, seen);
+    } finally {
+      setAsked(undefined);
+    }
+  };
+  const doing = (typeof starting === "object" && starting.step) || "Asking the engine to start";
   const words = (said: string, values: Values) => given(said, job.asks, values);
   return (
     <>
@@ -156,7 +234,7 @@ export function StartJob({
       <ActionForm<Values>
         title={job.title}
         help={job.help}
-        start={startOf(job.asks)}
+        start={startOf(job.asks, fill)}
         fields={fieldsOf(job.asks)}
         submit={job.question.confirm}
         blocked={starting ? undefined : job.blocked || undefined}
@@ -167,18 +245,35 @@ export function StartJob({
                 lines: job.question.lines.map((line) => words(line, values)),
                 note: job.question.note && words(job.question.note, values),
                 confirm: job.question.confirm,
-                doing: (typeof starting === "object" && starting.step) || "Asking the engine to start",
+                doing,
                 stopping:
                   job.cancel === "undoes" ? "Cancelling. What was started ends first, then it is undone" : undefined,
               })
             : undefined
         }
-        onSubmit={go}
+        onSubmit={submit}
         onRefused={(e) => {
+          if (e === LEFT) return;
           setProblem(refusal(e));
           refused();
         }}
       />
+      <ConfirmDialog
+        open={asked !== undefined}
+        title={asked?.question.title}
+        confirm={asked?.question.confirm ?? ""}
+        busy={starting !== undefined}
+        doing={doing}
+        onConfirm={() => asked?.answer(true)}
+        onCancel={() => asked?.answer(false)}
+      >
+        <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+          {asked?.question.lines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        <p className="m-0 text-sm text-muted">{asked?.question.note}</p>
+      </ConfirmDialog>
     </>
   );
 }

@@ -15,11 +15,14 @@ export type Ask = Asked &
         /** An option may lower the `max` of another field, and stands only while the fields it is
          *  `of` have those values. */
         options: Option[];
+        /** What each value of the field `by` has now: the choice opens with it. */
+        now?: { by: string; values: Record<string, string> };
       }
     | { kind: "number"; min: number; max: number; start: number }
-    | { kind: "text"; max: number }
+    | { kind: "text"; max: number; optional?: boolean }
   );
 
+export type Question = { title: string; lines: string[]; note: string; confirm: string };
 export type Job = {
   id: string;
   title: string;
@@ -37,7 +40,9 @@ export type Job = {
   blocked: string;
   asks: Ask[];
   /** `{name}` stands for what was given. Without a `title` it is not asked: the job starts at once. */
-  question: { title: string; lines: string[]; note: string; confirm: string };
+  question: Question;
+  /** The engine makes the question from what was given and what is there now, so it is asked for. */
+  asks_first?: boolean;
 };
 export type Jobs = { jobs: Job[]; problem: string };
 

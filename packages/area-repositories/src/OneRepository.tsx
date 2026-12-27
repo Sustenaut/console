@@ -3,9 +3,9 @@
 import { changing, type AreaProps } from "@console/contract";
 import { Reading, useFresh } from "@console/contract/fresh";
 import { EndedRuns, OneRun, StartHere, day, going, runAt, useJobs } from "@console/jobs";
-import { Callout, OutLink, Panel, Tag } from "@sustenaut/ui";
-import { useMemo } from "react";
-import { MERGED, SWITCHES, clientOf, differences, type Change, type Repository } from "./client";
+import { Button, Callout, OutLink, Panel, Tag } from "@sustenaut/ui";
+import { useCallback, useMemo, type ReactNode } from "react";
+import { MERGED, SETTINGS, SWITCHES, backTo, clientOf, differences, type Change, type Repository } from "./client";
 
 const LATEST = 5; // the runs shown; all of them are in Jobs
 
@@ -28,7 +28,19 @@ function Switches({ of }: { of: Repository }) {
   );
 }
 
-function Earlier({ of }: { of: Change[] }) {
+function Earlier({
+  of,
+  can,
+  open,
+  onBack,
+}: {
+  of: Change[];
+  /** Something of it is left to put back, and it can be. */
+  can: (change: Change) => boolean;
+  /** The one being put back, and its form. */
+  open?: { of: Change; form: ReactNode };
+  onBack: (change: Change) => void;
+}) {
   if (!of.length) return <p className="m-0 text-muted">None lately.</p>;
   return (
     <ul aria-label="Earlier changes" className="m-0 flex list-none flex-col gap-4 p-0">
@@ -42,6 +54,13 @@ function Earlier({ of }: { of: Change[] }) {
           <span className="text-sm text-muted">
             {day(change.at)}. <OutLink href={change.url}>{change.title}</OutLink>
           </span>
+          {open?.of === change
+            ? open.form
+            : can(change) && (
+                <span>
+                  <Button onClick={() => onBack(change)}>Put back</Button>
+                </span>
+              )}
         </li>
       ))}
     </ul>
@@ -61,13 +80,36 @@ export function OneRepository({
   const [query, update] = changing(text, onQuery);
   const all = useFresh(service, "all", client.all);
   const changes = useFresh(service, `changes ${repository}`, () => client.changes(repository));
-  const of = useJobs(jobs, every, all.again);
+  const { again } = all;
+  const { again: anew } = changes;
+  const ended = useCallback(() => (again(), anew()), [again, anew]);
+  const of = useJobs(jobs, every, ended);
+  const chosen = query.get("job") ?? "";
+  /** Opens a job's form; for the settings, filled in with what `back`, a change, had before. */
+  const choose = (job: string, back = "") =>
+    update((q) => {
+      for (const [name, value] of Object.entries({ job, back }))
+        if (value) q.set(name, value);
+        else q.delete(name);
+    });
   return (
     <Reading of={all} what="this repository">
       {(found) => {
         const r = found.repositories.find((it) => it.repository === repository);
         if (!r) return <p className="m-0">{found.problem || `There is no repository called ${repository}.`}</p>;
         const about = of.runs.it?.operations.filter((run) => run.about.includes(repository));
+        const projects = found.repositories.map((it) => it.settings.project);
+        const back = changes.it?.changes.find((it) => it.sha === query.get("back"));
+        const fill = back && backTo(back, r.settings, projects);
+        const offered = of.jobs.it?.jobs.some((job) => job.id === SETTINGS && !job.blocked);
+        const putting = chosen === SETTINGS && fill ? back : undefined;
+        const start = { of, every, chosen, onChoose: (id: string) => choose(id), onGo };
+        const settings = (
+          <StartHere
+            {...start}
+            offers={[{ id: SETTINGS, values: { repository }, title: "Change the settings", fill }]}
+          />
+        );
         return (
           <>
             <Panel eyebrow={r.settings.project || "In no project"} title="What is switched on">
@@ -81,6 +123,7 @@ export function OneRepository({
                     ))}
                   </span>
                 )}
+                {!putting && settings}
               </div>
             </Panel>
             <Panel
@@ -93,19 +136,7 @@ export function OneRepository({
                     ? `Main is at ${r.commit.slice(0, 7)}: ${r.subject}`
                     : "The engine has not read this repository, so it knows only its settings."}
                 </p>
-                <StartHere
-                  offers={r.jobs}
-                  of={of}
-                  every={every}
-                  chosen={query.get("job") ?? ""}
-                  onChoose={(id) =>
-                    update((q) => {
-                      if (id) q.set("job", id);
-                      else q.delete("job");
-                    })
-                  }
-                  onGo={onGo}
-                />
+                <StartHere {...start} offers={r.jobs} />
                 <span className="text-sm">
                   <OutLink href={`https://github.com/${repository}`}>Open it on GitHub</OutLink>
                 </span>
@@ -113,7 +144,31 @@ export function OneRepository({
             </Panel>
             <Panel title="Earlier changes to its settings">
               <Reading of={changes} what="the changes">
-                {(it) => (it.problem ? <Callout tone="warning">{it.problem}</Callout> : <Earlier of={it.changes} />)}
+                {(it) =>
+                  it.problem ? (
+                    <Callout tone="warning">{it.problem}</Callout>
+                  ) : (
+                    <Earlier
+                      of={it.changes}
+                      can={(change) => !!offered && backTo(change, r.settings, projects) !== undefined}
+                      open={
+                        putting && {
+                          of: putting,
+                          form: (
+                            <>
+                              <Callout>
+                                The form is filled in with what this change replaced, and only what is in the form is
+                                put back. What the engine keeps in place, and the variables, stay as they are.
+                              </Callout>
+                              {settings}
+                            </>
+                          ),
+                        }
+                      }
+                      onBack={(change) => choose(SETTINGS, change.sha)}
+                    />
+                  )
+                }
               </Reading>
             </Panel>
             <h2 className="m-0 font-display text-lg font-extrabold">Runs about it</h2>

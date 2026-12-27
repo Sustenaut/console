@@ -9,7 +9,7 @@ import type { Can, Run } from "./types";
 import { about, clock, heldByGitHub, local, onGitHub } from "./words";
 
 /** What ends or turns down something is the second button, never the first. */
-const SECOND = new Set(["cancel", "decline", "stop"]);
+const SECOND = new Set(["cancel", "decline", "stop", "withdraw"]);
 
 export function OneRun({
   run,

@@ -5,7 +5,18 @@ import { Reading, useFresh } from "@console/contract/fresh";
 import { EndedRuns, OneRun, StartHere, day, going, runAt, useJobs } from "@console/jobs";
 import { Button, Callout, OutLink, Panel, Tag } from "@sustenaut/ui";
 import { useCallback, useMemo, type ReactNode } from "react";
-import { MERGED, SETTINGS, SWITCHES, backTo, clientOf, differences, type Change, type Repository } from "./client";
+import { NightlyLinks, Reasons } from "./Standing";
+import {
+  MERGED,
+  SETTINGS,
+  SUBJECTS,
+  SWITCHES,
+  backTo,
+  clientOf,
+  differences,
+  type Change,
+  type Repository,
+} from "./client";
 
 const LATEST = 5; // the runs shown; all of them are in Jobs
 
@@ -136,12 +147,27 @@ export function OneRepository({
                     ? `Main is at ${r.commit.slice(0, 7)}: ${r.subject}`
                     : "The engine has not read this repository, so it knows only its settings."}
                 </p>
+                <NightlyLinks of={r.nightly} />
                 <StartHere {...start} offers={r.jobs} />
                 <span className="text-sm">
                   <OutLink href={`https://github.com/${repository}`}>Open it on GitHub</OutLink>
                 </span>
               </div>
             </Panel>
+            {r.grades && (
+              <Panel eyebrow="As the release board grades it" title={`Overall: ${r.grades.overall}`}>
+                <dl className="m-0 flex flex-col gap-4">
+                  {SUBJECTS.map(([key, title]) => (
+                    <div key={key}>
+                      <dt className="font-semibold">{title}</dt>
+                      <dd className="m-0 text-sm">
+                        <Reasons of={r.grades![key]} />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </Panel>
+            )}
             <Panel title="Earlier changes to its settings">
               <Reading of={changes} what="the changes">
                 {(it) =>

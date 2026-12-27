@@ -8,6 +8,9 @@ import { expect } from "vitest";
 import {
   SETTINGS,
   type Changes,
+  type Grade,
+  type Letter,
+  type Nightly,
   type Repositories,
   type Repository,
   type Settings,
@@ -48,7 +51,15 @@ const repository = (name: string, its: Settings, more: Partial<Repository> = {})
   subject: "Move to the newest Keycloak",
   pushed: "2026-12-26T21:00:00Z",
   jobs: [],
+  grades: null,
+  nightly: { state: "", url: "", pulls: [] },
   ...more,
+});
+const grade = (letter: Letter, ...took: Grade["took"]): Grade => ({ letter, start: "Start at A", took });
+const nightly = (name: string, state: Nightly["state"], pull: number): Nightly => ({
+  state,
+  url: `https://github.com/job/${name}`,
+  pulls: [{ number: pull, title: "Update tools", url: `https://github.com/pull/${pull}` }],
 });
 
 const job: Job = {
@@ -191,10 +202,29 @@ Given("the engine knows auth, pubsec, notes and lab", async (world: World) => {
   world.repositories = {
     problem: "",
     repositories: [
-      repository("auth", live, { jobs: [{ id: DEPLOY, values: { repository: at("auth") } }] }),
+      repository("auth", live, {
+        jobs: [{ id: DEPLOY, values: { repository: at("auth") } }],
+        grades: {
+          overall: "C",
+          quality: grade("B", { text: "Coverage is 71%", off: 1 }),
+          security: grade("A"),
+          delivery: grade("C", { text: "The last deploy failed", off: 2 }),
+        },
+        nightly: nightly("auth", "failed", 87),
+      }),
       repository("lab", settings(""), { merged_by: "nobody" }),
-      repository("notes", settings("sustenaut", "govern"), { private: true, merged_by: "package" }),
-      repository("pubsec", settings("pub", "board protect govern queue"), { version: "1.2.0", merged_by: "setting" }),
+      repository("notes", settings("sustenaut", "govern"), {
+        private: true,
+        merged_by: "package",
+        grades: { overall: "D", quality: grade("D"), security: grade("A"), delivery: grade("A") },
+        nightly: nightly("notes", "done", 5),
+      }),
+      repository("pubsec", settings("pub", "board protect govern queue"), {
+        version: "1.2.0",
+        merged_by: "setting",
+        grades: { overall: "A", quality: grade("A"), security: grade("A"), delivery: grade("A") },
+        nightly: nightly("pubsec", "running", 100),
+      }),
     ],
   };
   const old = settings("old", "board");
@@ -287,7 +317,35 @@ Then("no settings were asked for", (world: World) => {
 const links = (list: HTMLElement) =>
   within(list)
     .getAllByRole("link")
+    .filter((it) => it.getAttribute("href")!.startsWith("/repositories/"))
     .map((it) => it.textContent);
+const rowOf = async (name: string) => within((await screen.findByRole("link", { name })).closest("li")!);
+const gradesOf = async (name: string) => (await rowOf(name)).queryAllByRole("button");
+Then("{string} is graded {string}, overall {string}", async (_: World, name: string, said: string, overall: string) => {
+  expect((await gradesOf(name)).map((it) => it.getAttribute("aria-label"))).toEqual(names(said));
+  expect((await rowOf(name)).getByText(/Overall/).textContent).toBe(`→ Overall ${overall}`);
+});
+Then(
+  "the {string} of {string} is explained as {string}",
+  async (_: World, title: string, name: string, said: string) => {
+    const button = (await gradesOf(name)).find((it) => it.getAttribute("aria-label")!.startsWith(title))!;
+    const why = document.getElementById(button.getAttribute("aria-describedby")!)!;
+    expect([...why.firstElementChild!.children].map((it) => it.textContent!.replace("−", " −")).join("; ")).toBe(said);
+  },
+);
+Given("the engine gives no grades and no nightly", (world: World) => {
+  for (const it of world.repositories.repositories) {
+    delete it.grades;
+    delete it.nightly;
+  }
+});
+Then("{string} is not graded", async (_: World, name: string) => {
+  expect(await gradesOf(name)).toEqual([]);
+});
+Then("the nightly of {string} is {string}", async (_: World, name: string, said: string) => {
+  const found = (await rowOf(name)).getAllByRole("link").slice(1);
+  expect(found.map((it) => it.firstChild!.textContent)).toEqual(names(said));
+});
 Then("the repositories under {string} are {string}", (_: World, project: string, said: string) =>
   waitFor(() => expect(links(screen.getByRole("list", { name: project }))).toEqual(names(said))),
 );

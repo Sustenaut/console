@@ -3,7 +3,7 @@ import type { Area } from "@console/contract";
 export const repositories: Area = {
   key: "repositories",
   label: "Repositories",
-  about: "What is switched on for each repository.",
+  about: "The grades and settings of each repository, and what the nightly did there.",
   icon: "repositories",
   service: "convergence",
   actions: [

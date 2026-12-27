@@ -70,7 +70,11 @@ export function OnePackage({ name, service, jobs, every, query: text, onQuery, o
                   </p>
                 ))}
                 <Start
-                  offers={p.jobs}
+                  offers={p.jobs.map((job) => ({
+                    ...job,
+                    // The wave, of this package by itself.
+                    title: found.jobs.includes(job.id) ? `Release ${p.name} by itself` : undefined,
+                  }))}
                   of={of}
                   every={every}
                   chosen={query.get("job") ?? ""}

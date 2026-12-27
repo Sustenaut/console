@@ -14,6 +14,7 @@ type World = {
   asked: string[];
   found: Packages;
   runs: Run[];
+  jobs: Job[];
 };
 
 const ME = "dana@example.org";
@@ -118,7 +119,7 @@ function answer(world: World, what: string): unknown {
   const [method, path] = what.split(/[ ?]/);
   if (path === "/console/operations") return { format: "operations/1", operations: world.runs };
   if (path === "/console/releases") return world.found;
-  if (path === "/console/jobs") return { jobs, problem: "" };
+  if (path === "/console/jobs") return { jobs: world.jobs, problem: "" };
   if (path === "/console/jobs/runs") return { operations: world.runs, holds: [] };
   if (method === "POST" && path === "/console/jobs/fleet-run.wave/start")
     world.runs.unshift(run("fleet-run:wave-1", "Fleet run wave", { action: "fleet-run.wave", area: "jobs" }));
@@ -142,6 +143,7 @@ Given("base, tool and shop wait to be released, and rest does not", async (world
     ],
   };
   world.runs = [];
+  world.jobs = jobs;
   const token = "dana.access.token";
   const {
     at: engine,
@@ -206,6 +208,25 @@ Given("publishing tool is {string}", (world: World, state: "running" | "done" | 
 Given("publishing tool has no run yet", (world: World) => {
   of(world, "tool").published = [{ workflow: "wheel.yml", version: "1.0.0", state: "running", url: "" }];
 });
+Given("a wave may be of tool alone", (world: World) => {
+  of(world, "tool").jobs.unshift({ id: "fleet-run.wave", values: { package: "tool" } });
+  world.jobs = jobs.map((it) =>
+    it.id === "fleet-run.wave"
+      ? {
+          ...it,
+          asks: [
+            {
+              name: "package",
+              kind: "choice",
+              label: "Release",
+              help: "",
+              options: [option("*", "every package that is due"), option("base", "base"), option("tool", "tool")],
+            },
+          ],
+        }
+      : it,
+  );
+});
 Given("the engine has read no package", (world: World) => {
   world.found.packages = [];
 });
@@ -237,5 +258,13 @@ Then("the package {string} says {string}", async (_: World, name: string, said: 
 Then("the {string} are {string}", (_: World, list: string, said: string) =>
   waitFor(() =>
     expect(items(list).map((li) => [...li.children].map((c) => c.textContent).join(": "))).toEqual(names(said)),
+  ),
+);
+
+Then("the wave asked for is of {string}", (world: World, name: string) =>
+  waitFor(() =>
+    expect(world.asked).toContain(
+      `POST /console/jobs/fleet-run.wave/start ${JSON.stringify({ values: { package: name } })}`,
+    ),
   ),
 );

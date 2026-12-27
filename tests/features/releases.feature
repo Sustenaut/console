@@ -149,6 +149,21 @@ Feature: Releases, inside the console
       When they press "Not now"
       Then the address is "/releases/tool"
 
+    Scenario: A package that goes in the next wave is released by itself
+      Given a wave may be of tool alone
+      When they open "/releases/tool"
+      And they press "Release tool by itself"
+      Then "Release" offers "tool"
+      When they press "Run it now"
+      And they confirm with "Run it now"
+      Then the wave asked for is of "tool"
+
+    Scenario: The next wave is of every package, or of one
+      Given a wave may be of tool alone
+      When they open "/releases"
+      And they press "Run wave now"
+      Then "Release" offers "every package that is due, base, tool"
+
     Scenario: A package with no job and nothing that waits
       When they open "/releases/rest"
       Then the page says "Nothing waits to be released"

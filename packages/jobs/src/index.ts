@@ -4,6 +4,7 @@ export * from "./client";
 export { EndedRun, EndedRuns } from "./EndedRun";
 export { Going } from "./Going";
 export { OneRun } from "./OneRun";
+export { StartHere } from "./StartHere";
 export { StartJob, When } from "./StartJob";
 export type * from "./types";
 export { useJobs } from "./useJobs";

@@ -1,9 +1,13 @@
-// Starting one of the area's jobs on its own pages: a button for each, or the form of the one the
+// Starting jobs on an area's own page: a button for each that fits it, or the form of the one the
 // address names.
-import { StartJob, only, runAt, type Job, type Values, type useJobs } from "@console/jobs";
 import { Button } from "@sustenaut/ui";
+import { runAt } from "./client";
+import { StartJob } from "./StartJob";
+import type { Job, Values } from "./types";
+import type { useJobs } from "./useJobs";
+import { only } from "./words";
 
-export function Start({
+export function StartHere({
   offers,
   of,
   every,

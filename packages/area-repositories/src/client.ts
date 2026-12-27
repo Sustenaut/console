@@ -40,6 +40,7 @@ export const MERGED = {
   setting: ["On", "It is switched on here. Whatever merging does there then happens at night."],
   package: ["On", "It only releases a package and deploys nothing, so this needs no switch."],
   person: ["Off", "A person merges it."],
+  held: ["Off", "A person merges it for now, since merging applies Terraform."],
   nobody: ["Off", "It gets no update."],
   unknown: ["Not known", "The engine has not read this repository."],
 } as const;

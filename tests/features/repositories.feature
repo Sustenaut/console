@@ -76,6 +76,17 @@ Feature: Repositories, inside the console
       Then the setting "Update merged by the nightly" is "On"
       And the page says "so this needs no switch"
 
+    Scenario: Where merging applies Terraform, a person merges whatever the switch says
+      Given merging pubsec applies Terraform
+      When they open "/repositories/Sustenaut/pubsec"
+      Then the setting "Update merged by the nightly" is "Off"
+      And the page says "A person merges it for now, since merging applies Terraform."
+
+    Scenario: Those whose update a person merges have the ones where it applies Terraform
+      Given merging pubsec applies Terraform
+      When they open "/repositories?without=queue"
+      Then the repositories shown are "pubsec, auth"
+
     Scenario: The earlier changes, in words
       When they open "/repositories/Sustenaut/auth"
       Then the earlier changes are

@@ -112,6 +112,23 @@ Feature: Releases, inside the console
       And the page says "Waits for approval on GitHub"
       And the runs that ended are "Publish 1.0.0 of tool again: Done"
 
+    Scenario Outline: How publishing its newest version went, with the run
+      Given publishing tool is "<state>"
+      When they open "/releases/tool"
+      Then the page says "Publishing 1.0.0 <said>."
+      And the link "Its run of wheel.yml" goes to "https://github.com/Sustenaut/tool/actions/runs/5" in a new tab
+
+      Examples:
+        | state   | said       |
+        | running | is running |
+        | done    | is done    |
+        | failed  | failed     |
+
+    Scenario: The list says which package is released but could not be published
+      Given publishing tool is "failed"
+      When they open "/releases"
+      Then the package "tool" says "Publishing 1.0.0 failed"
+
     Scenario: A version is published again, of this package alone
       When they open "/releases/tool"
       And they press "Publish a Python release again"

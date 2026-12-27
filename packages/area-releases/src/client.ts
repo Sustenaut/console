@@ -18,6 +18,8 @@ export type Package = {
   wave: number | null;
   /** The packages that wait too and must go before it. */
   after: string[];
+  /** How each workflow that publishes the newest version went. */
+  published: { workflow: string; version: string; state: "running" | "done" | "failed"; url: string }[];
   /** The jobs that fit it. */
   jobs: { id: string; values: Values }[];
 };
@@ -26,6 +28,8 @@ export type Packages = { packages: Package[]; jobs: string[]; problem: string };
 
 export const pageOf = (name: string) => `/releases/${encodeURIComponent(name)}`;
 export const clientOf = ({ get }: Service) => ({ all: () => get<Packages>("") });
+
+export const WENT = { running: "is running", done: "is done", failed: "failed" };
 
 const several = new Intl.ListFormat("en-GB");
 export const listed = (names: string[]) => several.format(names);

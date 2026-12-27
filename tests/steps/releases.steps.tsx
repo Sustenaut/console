@@ -30,6 +30,7 @@ const pack = (name: string, more: Partial<Package> = {}): Package => ({
   by_hand: false,
   wave: null,
   after: [],
+  published: [],
   jobs: [],
   ...more,
 });
@@ -197,6 +198,10 @@ Given("core and cli are packages of one repository, and core has a change", (wor
       about: [at("several")],
     }),
   ];
+});
+Given("publishing tool is {string}", (world: World, state: "running" | "done" | "failed") => {
+  const url = "https://github.com/Sustenaut/tool/actions/runs/5";
+  of(world, "tool").published = [{ workflow: "wheel.yml", version: "1.0.0", state, url }];
 });
 Given("the engine has read no package", (world: World) => {
   world.found.packages = [];

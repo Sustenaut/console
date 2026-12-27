@@ -24,6 +24,13 @@ function Row({ of: p, problem }: { of: Package; problem: string }) {
       ) : (
         <span className="text-sm text-muted">Nothing waits</span>
       )}
+      {p.published
+        .filter((it) => it.state === "failed")
+        .map((it) => (
+          <strong key={it.workflow} className="self-start rounded-control bg-warn-soft px-2 text-sm">
+            Publishing {it.version} failed
+          </strong>
+        ))}
     </li>
   );
 }

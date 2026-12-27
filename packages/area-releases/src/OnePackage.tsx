@@ -4,7 +4,7 @@ import { Reading, useFresh } from "@console/contract/fresh";
 import { EndedRuns, OneRun, going, runAt, useJobs } from "@console/jobs";
 import { OutLink, Panel, Tag } from "@sustenaut/ui";
 import { useMemo } from "react";
-import { clientOf, goes, type Change } from "./client";
+import { WENT, clientOf, goes, type Change } from "./client";
 import { Start } from "./Start";
 
 const LATEST = 5; // the runs shown; all of them are in Jobs
@@ -60,6 +60,14 @@ export function OnePackage({ name, service, jobs, every, query: text, onQuery, o
                     <Changes label="Internal changes" of={p.internal} />
                   </>
                 )}
+                {p.published.map((it) => (
+                  <p
+                    key={it.workflow}
+                    className={`m-0 ${it.state === "failed" ? "rounded-control bg-warn-soft px-3.5 py-2.5" : ""}`}
+                  >
+                    Publishing {it.version} {WENT[it.state]}. <OutLink href={it.url}>Its run of {it.workflow}</OutLink>
+                  </p>
+                ))}
                 <Start
                   offers={p.jobs}
                   of={of}

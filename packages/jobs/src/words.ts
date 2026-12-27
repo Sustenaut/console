@@ -1,5 +1,5 @@
 // Times as the reader's own clock says them, and a job's question with what was given in its place.
-import type { Ask, Option, Run, Values } from "./types";
+import type { Ask, Job, Option, Run, Values } from "./types";
 
 export const day = (at: string) =>
   new Date(at).toLocaleString([], {
@@ -47,3 +47,13 @@ export const about = (run: Run) =>
 
 /** Whether it runs on GitHub, where its `journal` is then its page. */
 export const onGitHub = (run: Run) => run.journal.startsWith("https://github.com/");
+
+/** The job for one thing alone: each choice `values` names has that option only. */
+export const only = (job: Job, values: Values): Job => ({
+  ...job,
+  asks: job.asks.map((ask) =>
+    ask.kind === "choice" && ask.name in values
+      ? { ...ask, options: ask.options.filter((o) => o.value === values[ask.name]) }
+      : ask,
+  ),
+});

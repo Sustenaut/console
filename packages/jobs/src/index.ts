@@ -6,4 +6,5 @@ export { Going } from "./Going";
 export { OneRun } from "./OneRun";
 export { StartJob, When } from "./StartJob";
 export type * from "./types";
-export { day, going, local, needWords } from "./words";
+export { useJobs } from "./useJobs";
+export { day, going, local, needWords, only } from "./words";

@@ -6,7 +6,7 @@ Feature: The console, one place to run the platform from
     Given "dana@example.org" holds the roles "convergence, observability"
     When they open "/"
     Then the page is headed "What do you want to do?"
-    And the sidebar lists "Jobs, Approvals, Services, Health, Access"
+    And the sidebar lists "Jobs, Approvals, Services, Releases, Health, Access"
     And the link "Open an admin window" goes to "/jobs?tab=start&job=window.open"
     And the link "Start a job" goes to "/jobs?tab=start"
 
@@ -94,8 +94,8 @@ Feature: The console, one place to run the platform from
 
   Scenario: An action's whole row is its link
     Given "dana@example.org" holds the roles "release"
-    When they open "/releases"
-    Then the row of "See each package's release" is one link, named by its title and told by its help
+    When they open "/repositories"
+    Then the row of "See or undo a past change" is one link, named by its title and told by its help
 
   Scenario: Dark mode is a press away, and stays
     Given "dana@example.org" holds the roles "convergence"

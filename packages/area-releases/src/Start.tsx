@@ -11,8 +11,8 @@ export function Start({
   onChoose,
   onGo,
 }: {
-  /** Which jobs, and what is known of each already. */
-  offers: { id: string; values: Values }[];
+  /** Which jobs, what is known of each already, and what it is called here if not by its own title. */
+  offers: { id: string; values: Values; title?: string }[];
   of: ReturnType<typeof useJobs>;
   every: number;
   /** The id of the job whose form is open, "" for none. */
@@ -21,9 +21,9 @@ export function Start({
   onGo: (to: string) => void;
 }) {
   const { client, jobs, runs, answered } = of;
-  const there = offers.flatMap(({ id, values }) => {
+  const there = offers.flatMap(({ id, values, title }) => {
     const job = jobs.it?.jobs.find((j) => j.id === id);
-    return job ? [only(job, values)] : [];
+    return job ? [{ ...only(job, values), title: title ?? job.title }] : [];
   });
   const open: Job | undefined = there.find((job) => job.id === chosen);
   if (open)

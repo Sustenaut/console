@@ -1,0 +1,111 @@
+Feature: Repositories, inside the console
+  Every repository, by project, and what is switched on for each, are at /repositories, as the
+  engine gives them at /console/repositories.
+
+  Background:
+    Given the engine knows auth, pubsec, notes and lab
+
+  Rule: Finding one
+
+    Scenario: Every repository under its project, those in none last
+      When they open "/repositories"
+      Then the repositories under "pub" are "pubsec"
+      And the repositories under "sustenaut" are "auth, notes"
+      And the repositories under "In no project" are "lab"
+      And the projects are "pub, sustenaut, In no project"
+      And the repository "auth" says "Graded, protected, updated nightly and kept in place"
+      And the repository "pubsec" says "1.2.0"
+      And the repository "notes" says "Private"
+      And the repository "notes" says "Updated nightly and merged nightly"
+      And the repository "lab" says "Nothing is switched on"
+
+    Scenario: Found by its name or its project
+      When they open "/repositories"
+      And they type "AUT" as "Find a repository or project"
+      Then the projects are "sustenaut"
+      And the repositories under "sustenaut" are "auth, notes"
+      When they type "auth" as "Find a repository or project"
+      Then the repositories under "sustenaut" are "auth"
+      When they type "nothing like it" as "Find a repository or project"
+      Then the page says "No repository like that."
+
+    Scenario Outline: Only those without something
+      When they open "/repositories"
+      And they choose "<those>" as "Show"
+      Then the repositories shown are "<shown>"
+      When they choose "All" as "Show"
+      Then the repositories shown are "pubsec, auth, notes, lab"
+
+      Examples:
+        | those                                      | shown      |
+        | Those without protection                   | notes, lab |
+        | Those the nightly doesn't update           | lab        |
+        | Those whose update a person merges         | auth       |
+
+    Scenario: An address keeps what was looked for
+      When they open "/repositories?find=no&without=protect"
+      Then the repositories shown are "notes"
+
+    Scenario: What can't be read is said, beside what can
+      Given the engine could not read lab
+      When they open "/repositories"
+      Then the page says "Sustenaut/lab could not be read"
+      And the repositories shown are "pubsec, auth, notes, lab"
+      When they open "/repositories/Sustenaut/lab"
+      Then the page says "it knows only its settings"
+
+    Scenario: The engine has read none yet
+      Given the engine has read no repository
+      When they open "/repositories"
+      Then the page says "The engine has read no repository yet."
+
+  Rule: One repository
+
+    Scenario: What is switched on, and what main is at
+      When they open "/repositories/Sustenaut/auth"
+      Then the page is headed "auth"
+      And the setting "Main is protected" is "On"
+      And the setting "Update merged by the nightly" is "Off"
+      And the page says "A person merges it."
+      And the page says "sustenaut"
+      And the page says "KEYCLOAK_URL"
+      And the page says "Main is at abcdef1: Move to the newest Keycloak"
+
+    Scenario: A package that deploys nothing is merged without a switch
+      When they open "/repositories/Sustenaut/notes"
+      Then the setting "Update merged by the nightly" is "On"
+      And the page says "so this needs no switch"
+
+    Scenario: The earlier changes, in words
+      When they open "/repositories/Sustenaut/auth"
+      Then the earlier changes are
+        | said                                                                              |
+        | A variable's value or name                                                        |
+        | Kept in place by the engine: off → on                                             |
+        | Project: none → sustenaut; Updated by the nightly: off → on                       |
+        | Taken off the list                                                                |
+        | Put on the list; Project: none → old; Graded on the board: off → on               |
+        | Project: old → none                                                               |
+
+    Scenario: A repository nobody changed lately
+      When they open "/repositories/Sustenaut/pubsec"
+      Then the page says "None lately."
+
+    Scenario: The history can't be read
+      Given the engine could not read the history
+      When they open "/repositories/Sustenaut/auth"
+      Then the page says "The history of state.json could not be read"
+      And the setting "Main is protected" is "On"
+
+    Scenario: Its jobs, with the repository filled in, and its runs
+      Given a run about auth is going, and one ended
+      When they open "/repositories/Sustenaut/auth"
+      Then the runs about it are "Deploy auth, Check auth"
+      When they press "Deploy a unit"
+      Then the button "Deploy it" can be pressed
+      When they press "Not now"
+      Then the button "Deploy a unit" can be pressed
+
+    Scenario: One that nobody knows
+      When they open "/repositories/Sustenaut/nothing"
+      Then the page says "There is no repository called Sustenaut/nothing."

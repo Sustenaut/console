@@ -3,9 +3,18 @@ import type { Area } from "@console/contract";
 export const repositories: Area = {
   key: "repositories",
   label: "Repositories",
-  about: "The rules and protection each repository has.",
+  about: "What is switched on for each repository.",
   icon: "repositories",
+  service: "convergence",
   actions: [
+    {
+      id: "repositories.all",
+      title: "Find a repository",
+      help: "Every repository by project, what is switched on for it, and what changed that.",
+      words: ["project", "settings", "protect", "nightly", "search"],
+      permissions: ["convergence"],
+      at: { path: "/repositories" },
+    },
     {
       id: "repositories.state",
       title: "See or change a repository's protection",

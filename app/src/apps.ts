@@ -3,6 +3,7 @@ import { accessApp } from "@console/area-access/app";
 import { approvalsApp } from "@console/area-approvals/app";
 import { jobsApp } from "@console/area-jobs/app";
 import { releasesApp } from "@console/area-releases/app";
+import { repositoriesApp } from "@console/area-repositories/app";
 import { servicesApp } from "@console/area-services/app";
 import type { AreaApp } from "@console/contract";
 
@@ -11,5 +12,6 @@ export const apps: Record<string, AreaApp> = {
   approvals: approvalsApp,
   jobs: jobsApp,
   releases: releasesApp,
+  repositories: repositoriesApp,
   services: servicesApp,
 };

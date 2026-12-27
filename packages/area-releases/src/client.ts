@@ -68,15 +68,28 @@ export const clientOf = ({ get, post }: Service) => {
  *  after it counted from there. The engine's forecast doesn't know of a wave under way: until it is
  *  out, a package of it is still in the next one. One left out of the wave stays in the forecast. */
 export function besideCurrent(packages: Package[], runs: Run[] = []): Package[] {
-  const current = new Set(
+  const current = new Map(
     runs
       .filter((r) => r.kind === "wave" && going(r))
       .flatMap((r) => r.steps.filter((s) => s.state !== "stopped" && s.state !== "failed"))
-      .map((s) => s.name.split(" ")[0]),
+      .map((s) => s.name.split(" ") as [string, string]),
   );
-  const taken = (p: Package) => p.waits.length > 0 && current.has(p.name);
-  const ahead = [...new Set(packages.flatMap((p) => (p.wave && !taken(p) ? [p.wave] : [])))].sort((a, b) => a - b);
-  return packages.map((p) => ({ ...p, wave: taken(p) ? 0 : p.wave && ahead.indexOf(p.wave) + 1 }));
+  // What waits in one whose new version is out came later than the wave.
+  const taken = (p: Package) => p.waits.length > 0 && current.has(p.name) && current.get(p.name) !== p.version;
+  // The engine's own numbers, its limit on a wave's size included.
+  if (!packages.some(taken)) return packages;
+  const by = new Map(packages.map((p) => [p.name, p]));
+  // `after` holds all that must go first, however far down.
+  const left = (p: Package): number =>
+    1 +
+    Math.max(
+      0,
+      ...p.after
+        .flatMap((name) => by.get(name) ?? [])
+        .filter((it) => !taken(it))
+        .map(left),
+    );
+  return packages.map((p) => ({ ...p, wave: taken(p) ? 0 : p.wave && left(p) }));
 }
 
 /** It changes without a run of the console: a release publishes by itself. */

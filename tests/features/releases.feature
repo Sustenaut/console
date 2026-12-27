@@ -36,6 +36,18 @@ Feature: Releases, inside the console
       When they open "/releases"
       Then the waves to come are "Current wave: base; Next wave: tool; Wave 2: shop"
 
+    Scenario: What waited only for the current wave goes in the next one, beside what is due already
+      Given a wave of tool alone is running
+      And shop comes after tool alone
+      When they open "/releases"
+      Then the waves to come are "Current wave: tool; Next wave: base and shop"
+
+    Scenario: A package that is out already, with a newer change
+      Given a wave of tool alone is running
+      And tool is out at the version of the wave, with a newer change
+      When they open "/releases"
+      Then the waves to come are "Next wave: base and tool; Wave 2: shop"
+
     Scenario: A wave that ended is not the current one
       Given a wave of base and tool is "failed"
       When they open "/releases"

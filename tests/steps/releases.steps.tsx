@@ -379,3 +379,17 @@ Given(
     ];
   },
 );
+Given("a wave of tool alone is running", (world: World) => {
+  world.runs = [
+    run("wave:w1", "Release wave of 1 package", {
+      about: ["tool"],
+      steps: [{ name: "tool 1.1.0", state: "running" }],
+    }),
+  ];
+});
+Given("shop comes after tool alone", (world: World) => {
+  of(world, "shop").after = ["tool"];
+});
+Given("tool is out at the version of the wave, with a newer change", (world: World) => {
+  of(world, "tool").version = "1.1.0";
+});

@@ -12,6 +12,8 @@ type World = {
   services?: Record<string, string>;
   headers?: Record<string, string>;
   opened: string[];
+  /** The site this page was left for. */
+  went?: string;
   grew: number;
   device?: EventTarget & { matches: boolean };
   user: ReturnType<typeof userEvent.setup>;
@@ -22,9 +24,10 @@ Before(async (world: World) => {
   history.replaceState(null, "", "/");
   document.title = "";
   delete document.documentElement.dataset.theme;
-  Object.assign(world, { headers: undefined, opened: [], user: userEvent.setup() });
+  Object.assign(world, { headers: undefined, opened: [], went: undefined, user: userEvent.setup() });
   vi.stubGlobal("scrollTo", () => undefined);
   vi.stubGlobal("open", (href: string, target: string, features: string) => {
+    if (target === "_self") return void (world.went = href); // the page is left for it
     expect([target, features]).toEqual(["_blank", "noopener"]);
     world.opened.push(href);
   });
@@ -186,6 +189,10 @@ Then("the page has the focus", () => {
 });
 Then("the browser's history has not grown", (world: World) => {
   expect(history.length).toBe(world.grew);
+});
+Then("they are taken to {string}", (world: World, href: string) => waitFor(() => expect(world.went).toBe(href)));
+Then("they are not taken anywhere", (world: World) => {
+  expect(world.went).toBeUndefined();
 });
 Then("{string} opens in a new tab", (world: World, href: string) => {
   expect(world.opened).toEqual([href]);

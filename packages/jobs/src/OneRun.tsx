@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { Client } from "./client";
 import { PlanOf } from "./PlanOf";
 import type { Can, Run } from "./types";
-import { about, clock, local, onGitHub } from "./words";
+import { about, clock, heldByGitHub, local, onGitHub } from "./words";
 
 /** What ends or turns down something is the second button, never the first. */
 const SECOND = new Set(["cancel", "decline", "stop"]);
@@ -63,9 +63,7 @@ export function OneRun({
               {waits && run.plan && <PlanOf plan={run.plan} />}
               <span className="flex flex-wrap items-center gap-3">
                 {onGitHub(run) && (
-                  <OutLink href={run.journal}>
-                    {waits && run.can.length === 0 ? "Approve on GitHub" : "See it on GitHub"}
-                  </OutLink>
+                  <OutLink href={run.journal}>{heldByGitHub(run) ? "Approve on GitHub" : "See it on GitHub"}</OutLink>
                 )}
                 {run.can
                   .filter((c) => !typed.includes(c))

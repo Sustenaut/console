@@ -1,5 +1,5 @@
 // What the pages ask the engine about jobs, as paths below its /console/jobs (its catalogue.py).
-import type { Service } from "@console/contract";
+import { Refused, type Service } from "@console/contract";
 import type { Jobs, Run, Runs, Values } from "./types";
 
 /** A run's id in an address: its colon may stand as it is there. */
@@ -8,15 +8,27 @@ const named = (id: string) => encodeURIComponent(id).replace("%3A", ":");
 export const runAt = (id: string) => `/jobs/runs/${named(id)}`;
 export const runOf = (path: string) => decodeURIComponent(path.replace(/^runs\//, ""));
 
+/** Where GitHub asks a person to let the console act for them once: the only address a press opens. */
+const AT_GITHUB = "https://github.com/login/oauth/authorize?";
+function goTo(address: string) {
+  if (!address.startsWith(AT_GITHUB))
+    throw new Refused("The answer led to an address that is not GitHub's, so it was not opened. Nothing was approved.");
+  window.open(address, "_self"); // GitHub leads back to the console
+}
+
 export const clientOf = ({ get, post }: Service) => ({
   jobs: () => get<Jobs>(""),
   runs: () => get<Runs>("/runs"),
   /** One run, with all there is about it. */
   run: (id: string) => get<{ run: Run }>(`/runs/${named(id)}`).then(({ run }) => run),
   start: (job: string, values: Values) => post<{ run: Run }>(`/${job}/start`, { values }).then(({ run }) => run),
-  /** One of what the run says it `can` be asked now, with what that says to `send`. */
+  /** One of what the run says it `can` be asked now, with what that says to `send`. An answer may
+   *  `go` on at GitHub, where the person says yes themselves. */
   ask: (run: Run, what: string, send = {}) =>
-    post<{ run: Run }>(`/runs/${named(run.id)}/${what}`, send).then(({ run }) => run),
+    post<{ run: Run; go?: string }>(`/runs/${named(run.id)}/${what}`, send).then(({ run, go }) => {
+      if (go) goTo(go);
+      return run;
+    }),
 });
 export type Client = ReturnType<typeof clientOf>;
 

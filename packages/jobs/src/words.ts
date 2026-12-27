@@ -48,6 +48,11 @@ export const about = (run: Run) =>
 /** Whether it runs on GitHub, where its `journal` is then its page. */
 export const onGitHub = (run: Run) => run.journal.startsWith("https://github.com/");
 
+/** Whether GitHub holds it until a person approves it there, which stays possible where the console
+ *  offers to do it for them: a release wave. */
+export const heldByGitHub = (run: Run) =>
+  onGitHub(run) && run.state === "waiting" && (run.kind === "wave" || run.can.length === 0);
+
 /** The job for one thing alone: each choice `values` names has that option only. */
 export const only = (job: Job, values: Values): Job => ({
   ...job,

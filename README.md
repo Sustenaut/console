@@ -42,6 +42,12 @@ other path. A change must come from the console's own page (its `Origin`) and be
 decides whether the person may make it. The console gives the frame, the heading, the breadcrumbs and
 the address; the app draws the rest and knows nothing of its neighbours.
 
+**A release wave is approved here as the person themselves.** The engine answers the press with
+GitHub's address, which is the only one a press opens; GitHub asks them to authorise "Sustenaut
+console approvals" and sends them back to `/releases/approved`. That page takes GitHub's code out of
+the address, gives it to the engine once, and shows what GitHub then has on record. This server and
+the browser never hold a token of theirs. Approving on GitHub stays possible beside it.
+
 **No page waits for its service.** An area opens on its help and shows every tab at once; what they
 hold is read meanwhile (`useFresh`), with the last answer below until the new one comes and a line
 that says how old it is. It is kept in memory alone, until the console is closed or loaded again.

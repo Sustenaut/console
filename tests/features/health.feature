@@ -142,11 +142,20 @@ Feature: Health, inside the console
       Given they hold the role "observability" alone
       When they open "/health/notifier"
       Then the page says "Restoring needs the role convergence."
+      And the page says "The engine's runs are not here: they need the role convergence."
+
+    Scenario: Nothing is said to have happened only when everything was read
+      Given they hold the role "observability" alone
+      When they open "/health/auth"
+      Then the page says "Nothing is wrong with it."
+      And the page says "The engine's runs are not here: they need the role convergence."
+      And the page does not say "Nothing in the last 30 days."
 
     Scenario: The engine's own trouble is told in its words
       Given the engine can't say which jobs there are: "The clone of state.json is gone."
       When they open "/health/notifier"
       Then the page says "The clone of state.json is gone."
+      And the page says "The engine's runs could not be read."
       And the page does not say "The engine offers no job for it."
 
     Scenario: A service that nothing is wrong with
@@ -159,7 +168,26 @@ Feature: Health, inside the console
       Given BigQuery did not answer observability
       When they open "/health/auth"
       Then the page says "No problem is known, but there may be one:"
+      And the page says "Some of its problems may be missing"
       And the page does not say "Nothing is wrong with it."
+      And the page does not say "Nothing in the last 30 days."
+
+    Scenario: With the watching broken, no service is called fine
+      Given the rules don't run, a note about docs, and a problem of auth that ended
+      When they open "/health/data"
+      Then the page says "Something is wrong with the watching itself."
+      And the page does not say "Nothing is wrong with it."
+
+    Scenario: The service that does the watching shows what is wrong with that
+      Given the rules don't run, a note about docs, and a problem of auth that ended
+      When they open "/health/observability"
+      Then the page says "The rules don't run"
+      And the page says "What brings it back: Start the evaluator's job again."
+
+    Scenario: A problem of several days has its days on the chart
+      Given the chart is of four days
+      When they open "/health/notifier"
+      Then the chart's ends name their days
 
     Scenario Outline: A name that nothing is known of
       When they open "<path>"

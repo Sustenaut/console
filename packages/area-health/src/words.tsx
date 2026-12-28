@@ -22,7 +22,7 @@ export function lasted(from: string, to: string): string {
 }
 
 /** What can't be known now, a line each. */
-export function missing({ unanswered, ran, lately, failed }: Known, watching: boolean): string[] {
+export function missing({ sure, unanswered, ran, lately, failed }: Known, watching = false): string[] {
   const out: string[] = [];
   if (unanswered.includes("bigquery"))
     out.push("BigQuery didn't answer. Only what began in the last few minutes is here.");
@@ -34,7 +34,8 @@ export function missing({ unanswered, ran, lately, failed }: Known, watching: bo
     out.push(
       `The rule ${rule} can't run since ${day(since)}, so this is not watched: ${summary || "what it finds."} (${why})`,
     );
-  if (watching) out.push("Something is wrong with the watching itself.");
+  // Not sure, and none of these: observability says no more on a page of one service.
+  if (watching || (!sure && !out.length)) out.push("Something is wrong with the watching itself.");
   return out;
 }
 

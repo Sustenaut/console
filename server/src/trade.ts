@@ -35,9 +35,15 @@ export function trading({ at, client, secret }: SignIn): Trade {
       redirect: "error", // the secret and the token go to this address and no other
       signal: AbortSignal.timeout(TIMEOUT),
     });
-    const said = JSON.parse(await whole(answer)) as { access_token?: unknown; expires_in?: unknown; error?: unknown };
-    // The session is over, or the token is: for this server the same.
-    if (answer.status === 400 && (said.error === "invalid_token" || said.error === "invalid_grant"))
+    const said = JSON.parse(await whole(answer)) as {
+      access_token?: unknown;
+      expires_in?: unknown;
+      error?: unknown;
+      error_description?: unknown;
+    };
+    // Keycloak's words when the session is over, or the token is: for this server the same. Any other
+    // "invalid_request" is a mistake of ours.
+    if (answer.status === 400 && said.error === "invalid_request" && said.error_description === "Invalid token")
       throw new SignedOut("the sign-in has ended");
     if (!answer.ok || typeof said.access_token !== "string" || typeof said.expires_in !== "number")
       throw new Error(`answered ${answer.status} ${typeof said.error === "string" ? said.error : ""}`.trim());

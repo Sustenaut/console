@@ -112,7 +112,8 @@ function observability(world: World, what: string): { status: number; body: unkn
   const name = path.replace("/console/health/services/", "");
   const { services, watching, ended, ...known } = world.health;
   const its = services.find((s) => s.name === name);
-  if (!its && !["auth", "observability"].includes(name)) return { status: 404, body: { refused: "no-such-service" } };
+  if (!its && !["auth", "data", "observability"].includes(name))
+    return { status: 404, body: { refused: "no-such-service" } };
   const one: Omit<OneHealth, keyof typeof known> = {
     name,
     repository: its?.repository ?? at(name),
@@ -225,6 +226,13 @@ Given("a problem of {string}, which is no service", (world: World, name: string)
 });
 Given("the chart is answered with nothing in it", (world: World) => {
   (world.chart.body as Trend).points = [];
+});
+Given("the chart is of four days", (world: World) => {
+  (world.chart.body as Trend).since = ago(4 * 1440);
+});
+Then("the chart's ends name their days", async () => {
+  const ends = (await chart()).nextElementSibling!.children;
+  expect([...ends].map((it) => /^\w{3}, /.test(it.textContent!))).toEqual([true, true]);
 });
 Given("the chart is answered with a refusal", (world: World) => {
   world.chart = { status: 503, body: { refused: "BigQuery didn't answer." } };

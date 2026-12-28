@@ -57,26 +57,46 @@ function happened({ open, ended }: OneHealth, runs: Run[]): Happened[] {
   return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, LATEST);
 }
 
-function Timeline({ of }: { of: Happened[] }) {
-  if (!of.length) return <p className="m-0 text-muted">Nothing in the last 30 days.</p>;
+/** What the list of what happened leaves out, a line each. */
+function leftOut({ repository, unanswered }: OneHealth, { it, problem }: ReturnType<typeof useJobs>["runs"]): string[] {
+  const out: string[] = [];
+  if (unanswered.length) out.push("Some of its problems may be missing: not everything answered, as said above.");
+  if (!repository || (it && !problem)) return out; // no run can be about it, or all were read
+  if (!problem) out.push("The engine's runs are still being read.");
+  else if (problem.status === 403) out.push("The engine's runs are not here: they need the role convergence.");
+  else out.push(it ? "The engine's newest runs could not be read." : "The engine's runs could not be read.");
+  return out;
+}
+
+function Timeline({ of, without }: { of: Happened[]; without: string[] }) {
+  if (!of.length && !without.length) return <p className="m-0 text-muted">Nothing in the last 30 days.</p>;
   return (
-    <ol aria-label="What happened" className="m-0 flex list-none flex-col gap-2 p-0">
-      {of.map(({ at, said, more, href }, i) => (
-        <li key={i} className="grid gap-x-4 sm:grid-cols-[11rem_1fr]">
-          <span className="text-sm text-muted">{day(at)}</span>
-          <span className="min-w-0 break-words">
-            {href ? (
-              <a className="text-link underline" href={href}>
-                {said}
-              </a>
-            ) : (
-              said
-            )}
-            {more && <span className="text-sm text-muted"> {more}</span>}
-          </span>
-        </li>
+    <div className="flex flex-col gap-3">
+      {without.map((line) => (
+        <p key={line} className="m-0 text-sm text-muted">
+          {line}
+        </p>
       ))}
-    </ol>
+      {of.length > 0 && (
+        <ol aria-label="What happened" className="m-0 flex list-none flex-col gap-2 p-0">
+          {of.map(({ at, said, more, href }, i) => (
+            <li key={i} className="grid gap-x-4 sm:grid-cols-[11rem_1fr]">
+              <span className="text-sm text-muted">{day(at)}</span>
+              <span className="min-w-0 break-words">
+                {href ? (
+                  <a className="text-link underline" href={href}>
+                    {said}
+                  </a>
+                ) : (
+                  said
+                )}
+                {more && <span className="text-sm text-muted"> {more}</span>}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }
 
@@ -105,18 +125,22 @@ export function OneService({ name, service, jobs, every, query: text, onQuery, o
         const { repository, open } = found;
         const runs = of.runs.it?.operations.filter((run) => run.about.includes(repository)) ?? [];
         const offers = restoring(of.jobs.it?.jobs ?? [], repository);
-        const lines = missing(found, false);
+        const lines = missing(found);
         return (
           <>
             <Unsure lines={lines} empty={!open.length} />
-            {!open.length && !lines.length && <Callout tone="success">Nothing is wrong with it.</Callout>}
+            {!open.length && found.sure && <Callout tone="success">Nothing is wrong with it.</Callout>}
             {open.map((s) => (
               <Open key={`${s.rule} ${s.subject}`} of={s} service={service} />
             ))}
             <Panel title="Bring it back">
               <div className="flex flex-col gap-4">
                 {!repository ? (
-                  <p className="m-0">No job here reaches it: a person has to do what is said above.</p>
+                  <p className="m-0">
+                    {open.length
+                      ? "No job here reaches it: a person has to do what is said above."
+                      : "No job here reaches it."}
+                  </p>
                 ) : of.jobs.problem?.status === 403 ? (
                   <p className="m-0">Restoring needs the role convergence.</p>
                 ) : of.jobs.problem ? (
@@ -145,7 +169,7 @@ export function OneService({ name, service, jobs, every, query: text, onQuery, o
               </div>
             </Panel>
             <Panel title="What happened">
-              <Timeline of={happened(found, runs)} />
+              <Timeline of={happened(found, runs)} without={leftOut(found, of.runs)} />
             </Panel>
           </>
         );

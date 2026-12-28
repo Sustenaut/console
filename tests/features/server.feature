@@ -178,8 +178,8 @@ Feature: The console's server
 
       Examples:
         | status | body                              | given |
-        | 400    | {"error": "invalid_grant"}        | 401   |
-        | 400    | {"error": "invalid_token"}        | 401   |
+        | 400    | {"error": "invalid_request", "error_description": "Invalid token"} | 401 |
+        | 400    | {"error": "invalid_request", "error_description": "Parameter 'scope' not supported"} | 502 |
         | 400    | {"error": "invalid_scope"}        | 502   |
         | 200    | {"access_token": "t"}             | 502   |
         | 500    | <p>out of order</p>               | 502   |

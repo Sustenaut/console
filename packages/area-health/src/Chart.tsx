@@ -1,17 +1,20 @@
 // What a rule measured around one signal: a line against where the rule says that something is wrong,
 // with the time it was wrong shaded. The value under the pointer is said, and all of them are a table.
+import { day } from "@console/jobs";
 import { Disclosure } from "@sustenaut/ui";
 import { useState, type PointerEvent } from "react";
 import type { Signal, Trend } from "./client";
 
 const [WIDTH, HEIGHT, LEFT, RIGHT, TOP, BOTTOM] = [720, 220, 8, 8, 8, 8];
-const clock = (at: string | number) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const said = (value: number) => value.toLocaleString("en-GB", { maximumFractionDigits: 2 });
 
 export function Chart({ of: { label, threshold, since, until, points }, signal }: { of: Trend; signal: Signal }) {
   const [at, setAt] = useState<number>();
   if (!points.length) return <p className="m-0 text-sm text-muted">Nothing was measured around it.</p>;
   const [from, to] = [Date.parse(since), Date.parse(until)];
+  /** An hour alone, or its day too on a chart where hours come again. */
+  const clock = (at: string) =>
+    to - from > 24 * 3600_000 ? day(at) : new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const highest = Math.max(...points.map((p) => p.value));
   const top = Math.max(threshold, highest) * 1.1 || 1;
   const x = (time: string | number) =>

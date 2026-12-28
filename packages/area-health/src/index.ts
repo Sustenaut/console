@@ -3,17 +3,26 @@ import type { Area } from "@console/contract";
 export const health: Area = {
   key: "health",
   label: "Health",
-  about: "Signals, trends and uptime.",
+  about: "What is wrong now, since when, and what brings it back.",
   icon: "health",
+  service: "observability",
   actions: [
     {
-      id: "health.signals",
-      title: "See open signals",
-      help: "What is wrong now, since when, and the evidence.",
-      words: ["alert", "error", "trend", "uptime", "calls"],
+      id: "health.now",
+      title: "See what is wrong",
+      help: "Each service with a problem, since when, and what brings it back.",
+      words: ["alert", "error", "down", "uptime", "signal", "restore", "incident"],
       permissions: ["observability"],
-      at: { site: "observability", path: "/" },
+      at: { path: "/health" },
+    },
+    {
+      id: "health.trends",
+      title: "Look for a cause in the trends",
+      help: "The last day's calls by plugin, their errors, every sender and the page times.",
+      words: ["calls", "latency", "slow", "sender", "graph"],
+      permissions: ["observability"],
+      at: { site: "observability", path: "/trends/integrations/" },
     },
   ],
-  watch: { what: "Signals that are open", action: "health.signals" },
+  watch: { what: "Services with a problem", action: "health.now" },
 };

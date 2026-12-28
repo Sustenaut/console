@@ -63,12 +63,15 @@ export const onGitHub = (run: Run) => run.journal.startsWith("https://github.com
 export const heldByGitHub = (run: Run) =>
   onGitHub(run) && run.state === "waiting" && (run.kind === "wave" || run.can.length === 0);
 
-/** The job for one thing alone: each choice `values` names has that option only. */
-export const only = (job: Job, values: Values): Job => ({
+/** What is known of a job before it is asked: one value, or the few that are left to choose from. */
+export type Within = Record<string, Values[string] | string[]>;
+
+/** The job for one thing alone: each choice `values` names has that option only, or those. */
+export const only = (job: Job, values: Within): Job => ({
   ...job,
   asks: job.asks.map((ask) =>
     ask.kind === "choice" && ask.name in values
-      ? { ...ask, options: ask.options.filter((o) => o.value === values[ask.name]) }
+      ? { ...ask, options: ask.options.filter((o) => [values[ask.name]].flat().includes(o.value)) }
       : ask,
   ),
 });

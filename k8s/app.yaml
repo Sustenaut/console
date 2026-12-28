@@ -1,6 +1,7 @@
 # The console (../Dockerfile): serves its page, says who oauth2-proxy signed in, and asks the
-# services what runs with that person's own token. It keeps nothing and holds no secret, so two
-# run and either may go.
+# services what runs with that person's own token. It keeps nothing but the tokens it traded, for
+# their five minutes, so two run and either may go. Its one secret is its client's at the sign-in
+# service, the one oauth2-proxy has.
 apiVersion: v1
 kind: Service
 metadata:
@@ -59,6 +60,19 @@ spec:
             # these alone.
             - name: CONSOLE_SERVICES
               value: '["convergence"]'
+            # The sites whose area's pages are here and that take a token of their own: the person's,
+            # traded for one of this scope, which opens nothing else.
+            - name: CONSOLE_TRADED
+              value: '{"observability": "for-observability"}'
+            - name: CONSOLE_SIGN_IN
+              value: https://auth.sustenaut.eu/realms/team
+            - name: CONSOLE_CLIENT_ID
+              value: console
+            - name: CONSOLE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: console-secrets
+                  key: client-secret
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

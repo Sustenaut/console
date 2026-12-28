@@ -1,0 +1,315 @@
+// Health inside the console, from the browser to two services: a stand-in observability that answers
+// as its own /console/health does, to a traded token alone, and a stand-in engine for the jobs.
+import type { Job, Run } from "@console/jobs";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { Given, Then, When, type DataTable } from "quickpickle";
+import { expect } from "vitest";
+import type { Card, Health, OneHealth, Signal, Trend } from "../../packages/area-health/src/client";
+import { names, service, type Asked } from "./serving";
+import { signingIn, token } from "./trade.steps";
+
+type World = {
+  headers: Record<string, string>;
+  services: Record<string, string>;
+  traded: Asked["traded"];
+  signIn: Asked["signIn"];
+  stops: (() => void)[];
+  health: Health;
+  /** What one service's page has besides what is open. */
+  before: Signal[];
+  chart: { status: number; body: unknown };
+  runs: Run[];
+  no?: { status: number; refused: string };
+};
+
+const [OWN, TRADED] = ["dana.access.token", "dana.for-observability"];
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString().replace(/\.\d+Z/, "Z");
+const at = (name: string) => `Sustenaut/${name}`;
+
+const signal = (about: string, title: string, more: Partial<Signal> = {}): Signal => ({
+  rule: "service_down",
+  subject: about,
+  severity: "critical",
+  started: ago(30),
+  key: ago(30),
+  ended: null,
+  title,
+  summary: "Checks failed three times in a row.",
+  restore: "Check its needs, then heal it.",
+  about,
+  repository: at(about),
+  chart: false,
+  evidence: {},
+  ...more,
+});
+const card = (name: string, signals: Signal[], more: Partial<Card> = {}): Card => ({
+  name,
+  repository: at(name),
+  service: true,
+  severity: signals[0].severity,
+  since: signals[0].started,
+  signals,
+  ...more,
+});
+
+const job = (id: string, title: string, units: string[]): Job => ({
+  id,
+  title,
+  help: "",
+  words: [],
+  area: "services",
+  care: "reads",
+  cancel: "none",
+  when: "",
+  next: "",
+  blocked: "",
+  asks: [
+    { name: "reason", kind: "text", label: "Why", help: "", max: 200, optional: true },
+    {
+      name: "unit",
+      kind: "choice",
+      label: "Units",
+      help: "",
+      options: units.map((value) => ({ value, label: value.split(" ").at(-1)!, max: {} })),
+    },
+  ],
+  question: { title: "", lines: [], note: "", confirm: "Start it" },
+});
+const JOBS = [
+  job("needs.check", "Check a service's needs", [at("notifier app"), at("notifier worker"), at("notifier-old app")]),
+  job("needs.heal", "Heal a service", [at("notifier app"), at("notifier worker")]),
+  job("needs.other", "Something for storage alone", [at("storage app")]),
+  { ...job("release.wave", "Release", [at("notifier")]), area: "releases" },
+];
+const healed = (more: Partial<Run>): Run => ({
+  id: "heal:1",
+  about: [at("notifier")],
+  kind: "heal",
+  area: "services",
+  action: "needs.heal",
+  title: "Heal notifier",
+  state: "done",
+  step: "Healed",
+  steps: [],
+  by: "dana@example.org",
+  reason: "",
+  since: ago(180),
+  expected_end: null,
+  ended_at: ago(170),
+  why: "",
+  note: "",
+  journal: "",
+  can: [],
+  plan: null,
+  decided: null,
+  ...more,
+});
+
+function observability(world: World, what: string): { status: number; body: unknown } {
+  const path = what.split(/[ ?]/)[1];
+  if (path === "/console/health") return { status: 200, body: world.health };
+  if (path === "/console/health/chart") return world.chart;
+  const name = path.replace("/console/health/services/", "");
+  const { services, watching, ended, ...known } = world.health;
+  const its = services.find((s) => s.name === name);
+  if (!its && !["auth", "observability"].includes(name)) return { status: 404, body: { refused: "no-such-service" } };
+  const one: Omit<OneHealth, keyof typeof known> = {
+    name,
+    repository: its?.repository ?? at(name),
+    service: true,
+    open: [...(its?.signals ?? []), ...watching.filter((s) => s.about === name)],
+    ended: [...world.before, ...ended].filter((s) => s.about === name),
+  };
+  return { status: 200, body: { ...known, ...one } };
+}
+function engine(world: World, what: string): { status: number; body: unknown } {
+  const path = what.split(/[ ?]/)[1];
+  if (path === "/console/operations") return { status: 200, body: { format: "operations/1", operations: world.runs } };
+  if (world.no) return { status: world.no.status, body: { refused: world.no.refused } };
+  if (path === "/console/jobs") return { status: 200, body: { jobs: JOBS, problem: "" } };
+  if (path === "/console/jobs/runs") return { status: 200, body: { operations: world.runs, holds: [] } };
+  return { status: 404, body: {} };
+}
+
+Given("notifier is down and its database was not backed up, and storage has old errors", async (world: World) => {
+  const evidence = {
+    checks_failed: 5,
+    log: "https://logs.example.org/notifier",
+    sender_prefix: "x",
+    rows: [1, 2],
+  };
+  const down = signal("notifier", "It does not answer", { chart: true, evidence });
+  const old = signal("notifier", "Its database was not backed up", {
+    rule: "backup_old",
+    severity: "warning",
+    started: ago(600),
+  });
+  const errors = signal("storage", "Errors in its log", { rule: "log_errors", severity: "warning" });
+  world.health = {
+    at: ago(0),
+    sure: true,
+    unanswered: [],
+    ran: ago(4),
+    lately: true,
+    failed: [],
+    services: [card("notifier", [down, old]), card("storage", [errors])],
+    watching: [],
+    ended: [],
+  };
+  const trend: Trend = {
+    label: "Failed checks",
+    threshold: 3,
+    since: ago(90),
+    until: ago(0),
+    points: [0, 1, 5, 4].map((value, i) => ({ at: ago(90 - i * 30), value })),
+  };
+  Object.assign(world, { before: [], runs: [], chart: { status: 200, body: trend } });
+  const { at: its, stop } = await service((what) => {
+    const { status, body } = observability(world, what);
+    return { status, body: JSON.stringify(body) };
+  }, TRADED);
+  world.stops.push(stop);
+  world.traded = { observability: { at: its, scope: "for-observability" } };
+  world.signIn = await signingIn(world, () => token(TRADED));
+  world.headers = {
+    "x-forwarded-email": "dana@example.org",
+    "x-forwarded-groups": "observability,convergence",
+    "x-forwarded-access-token": OWN,
+  };
+});
+Given("the engine can check and heal notifier", async (world: World) => {
+  const { at: its, stop } = await service((what) => {
+    const { status, body } = engine(world, what);
+    return { status, body: JSON.stringify(body) };
+  }, OWN);
+  world.stops.push(stop);
+  world.services = { convergence: its };
+});
+
+Given("nothing is wrong", (world: World) => {
+  world.health.services = [];
+});
+const unsure = (world: World, more: Partial<Health>) => Object.assign(world.health, { sure: false, ...more });
+Given("BigQuery did not answer observability", (world: World) => unsure(world, { unanswered: ["bigquery"] }));
+Given("storage did not answer observability", (world: World) =>
+  unsure(world, { unanswered: ["storage"], ran: null, lately: false }),
+);
+Given("the rules never said that they ran", (world: World) => unsure(world, { ran: null, lately: false }));
+Given("the rules ran hours ago", (world: World) => unsure(world, { ran: ago(300), lately: false }));
+Given("the rule {string} could not run", (world: World, rule: string) =>
+  unsure(world, { failed: [{ rule, summary: "Pages that are slow.", since: ago(60), why: "no such table" }] }),
+);
+Given("the rules don't run, a note about docs, and a problem of auth that ended", (world: World) => {
+  const [stale, note] = [
+    signal("observability", "The rules don't run", {
+      rule: "evaluator_stale",
+      restore: "Start the evaluator's job again.",
+    }),
+    signal("docs", "A new sender", { rule: "new_sender", severity: "info" }),
+  ];
+  unsure(world, {
+    watching: [stale],
+    services: [...world.health.services, card("docs", [note])],
+    ended: [signal("auth", "It does not answer", { started: ago(60), ended: ago(35) })],
+  });
+});
+Given("a problem of auth that took {int} minutes", (world: World, minutes: number) => {
+  world.health.ended = [signal("auth", "It does not answer", { started: ago(minutes + 9), ended: ago(9) })];
+});
+Given("a heal of notifier stopped without saying at what", (world: World) => {
+  world.runs = [healed({ state: "stopped", step: "" })];
+});
+Given("a problem of {string}, which is no service", (world: World, name: string) => {
+  const its = signal(name, "Its page was not built", { repository: "" });
+  world.health.services = [card(name, [its], { repository: "", service: false })];
+});
+Given("the chart is answered with nothing in it", (world: World) => {
+  (world.chart.body as Trend).points = [];
+});
+Given("the chart is answered with a refusal", (world: World) => {
+  world.chart = { status: 503, body: { refused: "BigQuery didn't answer." } };
+});
+Given("the chart is answered with no such signal", (world: World) => {
+  world.chart = { status: 404, body: { refused: "no-such-signal" } };
+});
+Given("notifier was healed after an earlier problem", (world: World) => {
+  world.before = [signal("notifier", "It does not answer", { started: ago(360), key: ago(360), ended: ago(160) })];
+  world.runs = [healed({}), healed({ id: "heal:0", title: "Heal auth", about: [at("auth")] })];
+});
+Given("notifier is being healed", (world: World) => {
+  world.runs = [healed({ state: "running", step: "1 of 2 needs looked at", ended_at: null })];
+});
+Given("they hold the role {string} alone", (world: World, role: string) => {
+  world.headers["x-forwarded-groups"] = role;
+  world.no = { status: 403, refused: "needs-convergence" };
+});
+Given("the engine can't say which jobs there are: {string}", (world: World, refused: string) => {
+  world.no = { status: 503, refused };
+});
+
+const list = async (title: string) => within(await screen.findByRole("list", { name: title }));
+const row = async (name: string) =>
+  (await screen.findAllByRole("link", { name })).map((it) => it.closest("li")).find((it) => it)!;
+Then("the services under {string} are {string}", async (_: World, title: string, said: string) => {
+  expect((await list(title)).getAllByRole("link").map((it) => it.textContent)).toEqual(names(said));
+});
+Then("{string} is {string}, for {string}", async (_: World, name: string, severity: string, title: string) => {
+  const its = within(await row(name));
+  its.getByText(severity);
+  its.getByText(title);
+});
+Then("{string} says {string}", async (_: World, name: string, said: string) => {
+  await screen.findByText(name);
+  const its = screen.queryByRole("list", { name }) ?? (await row(name));
+  expect(its.textContent).toContain(said);
+});
+Then("the evidence is {string}", (_: World, said: string) => {
+  const rows = [...screen.getByLabelText("Evidence").children].map((it) =>
+    [...it.children]
+      .map((part) => part.textContent?.replace(/, opens in a new tab$/, ""))
+      .join(": ")
+      .trim(),
+  );
+  expect(rows.join("; ")).toBe(said);
+});
+Then("the jobs offered are {string}", async (_: World, said: string) => {
+  const offered = () =>
+    within(screen.getByRole("heading", { name: "Bring it back" }).closest("section")!)
+      .getAllByRole("button")
+      .map((it) => it.textContent);
+  await waitFor(() => expect(offered()).toEqual(names(said)));
+});
+Then("the form asks {string} with {string}", async (_: World, label: string, said: string) => {
+  const select = await screen.findByRole("combobox", { name: label });
+  const options = within(select).getAllByRole("option");
+  expect(options.map((it) => it.textContent).filter((it) => names(said).includes(it))).toEqual(names(said));
+  expect(select.textContent).not.toContain("notifier-old");
+});
+
+const chart = () => screen.findByRole("img", { name: /, against / });
+const pointed = async () => (await chart()).closest("figure")!.querySelector("figcaption")!.lastElementChild!;
+Then("the chart {string} has {int} points", async (_: World, name: string, points: number) => {
+  const line = (await screen.findByRole("img", { name })).querySelector("polyline")!;
+  expect(line.getAttribute("points")!.split(" ")).toHaveLength(points);
+});
+When("they point at the middle of the chart", async () => {
+  const drawn = await chart();
+  // jsdom lays nothing out: the chart is 1 wide there, so a share of it is a place on it.
+  fireEvent.pointerMove(drawn, { clientX: 0.7 });
+});
+When("they point away from the chart", async () => {
+  fireEvent.pointerLeave(await chart());
+});
+Then("the chart says {string}", async (_: World, value: string) => {
+  expect((await pointed()).textContent).toMatch(new RegExp(`^\\d.*: ${value}$`));
+});
+Then("there is no chart, and nothing is said about it", async () => {
+  await waitFor(() => expect(document.body.textContent).not.toContain("Reading what was measured"));
+  expect(screen.queryByRole("img", { name: /, against / })).toBeNull();
+  expect(document.body.textContent).not.toContain("no-such-signal");
+});
+Then("what happened is", async (_: World, table: DataTable) => {
+  const said = async () =>
+    (await list("What happened")).getAllByRole("listitem").map((it) => it.lastElementChild!.textContent);
+  await waitFor(async () => expect(await said()).toEqual(table.raw().map(([it]) => it)));
+});

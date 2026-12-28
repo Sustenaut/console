@@ -14,7 +14,7 @@ Feature: The console, one place to run the platform from
     Given "dana@example.org" holds the roles "convergence, observability"
     When they open "/"
     Then the page says "The console can't read these yet"
-    And the link "Signals that are open" goes to "https://signals.example.org/" in a new tab
+    And the link "Services with a problem" goes to "/health"
     And the page does not say "Nothing needs you"
 
   Scenario: A person with none of the watched areas is told so
@@ -93,9 +93,9 @@ Feature: The console, one place to run the platform from
     Then there is a button "Hide the sidebar"
 
   Scenario: An action's whole row is its link
-    Given "dana@example.org" holds the roles "observability"
-    When they open "/health"
-    Then the row of "See open signals" is one link, named by its title and told by its help
+    Given "dana@example.org" holds the roles "notebooks"
+    When they open "/workspace"
+    Then the row of "Open the notebooks" is one link, named by its title and told by its help
 
   Scenario: Dark mode is a press away, and stays
     Given "dana@example.org" holds the roles "convergence"

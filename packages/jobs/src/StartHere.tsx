@@ -5,7 +5,7 @@ import { runAt } from "./client";
 import { StartJob } from "./StartJob";
 import type { Values } from "./types";
 import type { useJobs } from "./useJobs";
-import { only } from "./words";
+import { only, type Within } from "./words";
 
 export function StartHere({
   offers,
@@ -17,7 +17,7 @@ export function StartHere({
 }: {
   /** Which jobs, what is known of each already, and what it is called here if not by its own title.
    *  `fill` is what its form opens with. */
-  offers: { id: string; values: Values; title?: string; fill?: Values }[];
+  offers: { id: string; values: Within; title?: string; fill?: Values }[];
   of: ReturnType<typeof useJobs>;
   every: number;
   /** The id of the job whose form is open, "" for none. */

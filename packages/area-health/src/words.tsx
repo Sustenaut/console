@@ -1,0 +1,75 @@
+// How the Health pages say what observability answers.
+import { day, local } from "@console/jobs";
+import { Callout, OutLink, Tag, type Tone } from "@sustenaut/ui";
+import type { Known, Severity, Signal } from "./client";
+
+const SAID: Record<Severity, [string, Tone]> = {
+  critical: ["Critical", "danger"],
+  warning: ["Warning", "warning"],
+  info: ["Good to know", "neutral"],
+};
+export const Severe = ({ of }: { of: Severity }) => <Tag tone={SAID[of][1]}>{SAID[of][0]}</Tag>;
+
+const list = new Intl.ListFormat("en-GB");
+/** Several titles in one line. */
+export const all = (titles: string[]) => list.format([...new Set(titles)]);
+
+export function lasted(from: string, to: string): string {
+  const minutes = Math.round((Date.parse(to) - Date.parse(from)) / 60_000);
+  if (minutes < 60) return `${Math.max(1, minutes)} min`;
+  if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  return `${Math.round(minutes / 1440)} days`;
+}
+
+/** What can't be known now, a line each. */
+export function missing({ unanswered, ran, lately, failed }: Known, watching: boolean): string[] {
+  const out: string[] = [];
+  if (unanswered.includes("bigquery"))
+    out.push("BigQuery didn't answer. Only what began in the last few minutes is here.");
+  if (unanswered.includes("storage"))
+    out.push("Storage didn't answer. What began in the last few minutes is missing, and so is whether the rules ran.");
+  else if (!ran) out.push("The rules have not said yet that they ran.");
+  else if (!lately) out.push(`The rules last ran ${day(ran)}. Nothing was checked since.`);
+  for (const { rule, summary, since, why } of failed)
+    out.push(
+      `The rule ${rule} can't run since ${day(since)}, so this is not watched: ${summary || "what it finds."} (${why})`,
+    );
+  if (watching) out.push("Something is wrong with the watching itself.");
+  return out;
+}
+
+/** Why the page may not say everything; nothing when it does. */
+export const Unsure = ({ lines, empty }: { lines: string[]; empty: boolean }) =>
+  lines.length > 0 && (
+    <Callout tone="warning" details={lines}>
+      {empty ? "No problem is known, but there may be one:" : "There may be more than is shown here:"}
+    </Callout>
+  );
+
+/** What only says again what the page has already, or means nothing to a reader. */
+const LEFT_OUT = new Set(["project", "sender_prefix", "thresholds", "incident_id", "policy_name", "kind", "severity"]);
+const label = (name: string) => {
+  const words = name.replaceAll("_", " ").replace(/ ms$/, ", ms");
+  return words[0].toUpperCase() + words.slice(1);
+};
+
+/** What the rule found, a line each. */
+export function Evidence({ of }: { of: Signal }) {
+  const rows = Object.entries(of.evidence).filter(([name, value]) => !LEFT_OUT.has(name) && typeof value !== "object");
+  if (!rows.length) return null;
+  return (
+    <dl aria-label="Evidence" className="m-0 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
+      {rows.map(([name, value]) => {
+        const said = String(value);
+        return (
+          <div key={name} className="contents">
+            <dt className="text-muted">{label(name)}</dt>
+            <dd className="m-0 min-w-0 break-words">
+              {/^https:\/\/\S+$/.test(said) ? <OutLink href={said}>{said}</OutLink> : local(said)}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}

@@ -52,6 +52,31 @@ export type Settings = Record<Switch, boolean> & {
   variables: string[];
 };
 
+export const LETTERS = ["A", "B", "C", "D", "E"] as const;
+export type Letter = (typeof LETTERS)[number];
+/** What the release board grades, in the order it is shown. */
+export const SUBJECTS = [
+  ["quality", "Quality"],
+  ["security", "Security"],
+  ["delivery", "Delivery"],
+] as const;
+export type Grade = {
+  letter: Letter;
+  /** What it started from, in words. */
+  start: string;
+  /** What took letters off, and how many. */
+  took: { text: string; off: number }[];
+};
+export type Grades = Record<(typeof SUBJECTS)[number][0], Grade> & { overall: Letter };
+
+export type Nightly = {
+  /** What the last nightly's job did there, "" when it had none. */
+  state: "" | "running" | "failed" | "done";
+  url: string;
+  /** The nightly's pull requests that are open. */
+  pulls: { number: number; title: string; url: string }[];
+};
+
 export type Repository = {
   repository: string;
   settings: Settings;
@@ -67,6 +92,10 @@ export type Repository = {
   pushed: string;
   /** The jobs that fit it. */
   jobs: { id: string; values: Values }[];
+  /** The release board's, null for a repository it doesn't grade. */
+  grades?: Grades | null;
+  /** Missing from an engine that is older than this page. */
+  nightly?: Nightly;
 };
 export type Repositories = { repositories: Repository[]; problem: string };
 

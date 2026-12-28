@@ -1,16 +1,22 @@
-// /repositories: every repository under its project, found by name, or only those without something.
+// /repositories: every repository under its project with its grades and its nightly, found by name, or
+// only those of a grade, or those that need or lack something.
 import { changing, type AreaProps } from "@console/contract";
 import { Reading, useFresh } from "@console/contract/fresh";
 import { Callout, Field, FilterBar, Tag, inputClass } from "@sustenaut/ui";
 import { useMemo } from "react";
-import { clientOf, nameOf, on, pageOf, type Repository, type Switch } from "./client";
+import { GradeLine, NightlyLinks } from "./Standing";
+import { LETTERS, clientOf, nameOf, on, pageOf, type Repository } from "./client";
 
-/** What a person may look for the lack of. */
-const WITHOUT: [Switch, string][] = [
-  ["protect", "Those without protection"],
-  ["govern", "Those the nightly doesn't update"],
-  ["queue", "Those whose update a person merges"],
+/** What a person may look for. */
+const SHOW: [string, string, (of: Repository) => boolean][] = [
+  ["nightly-failed", "Those whose nightly failed", (r) => r.nightly?.state === "failed"],
+  ["nightly-open", "Those with a nightly pull request open", (r) => !!r.nightly?.pulls.length],
+  ["unprotected", "Those without protection", (r) => !r.settings.protect],
+  ["not-updated", "Those the nightly doesn't update", (r) => !r.settings.govern],
+  ["by-hand", "Those whose update a person merges", (r) => ["person", "held"].includes(r.merged_by)],
 ];
+/** A quality grade, or any worse one. */
+const QUALITY = LETTERS.slice(1).map((letter) => [letter, letter === "E" ? "E" : `${letter} or worse`]);
 
 function Row({ of: r }: { of: Repository }) {
   return (
@@ -24,6 +30,8 @@ function Row({ of: r }: { of: Repository }) {
         {r.private && <Tag>Private</Tag>}
       </span>
       <span className="text-sm text-muted">{on(r)}</span>
+      {r.grades && <GradeLine of={r.grades} />}
+      <NightlyLinks of={r.nightly} />
     </li>
   );
 }
@@ -40,7 +48,8 @@ export function RepositoryList({ service, query: text, onQuery }: AreaProps) {
   const [query, update] = changing(text, onQuery);
   const all = useFresh(service, "all", client.all);
   const find = query.get("find") ?? "";
-  const without = WITHOUT.find(([key]) => key === query.get("without"))?.[0];
+  const show = SHOW.find(([key]) => key === query.get("show"));
+  const quality = QUALITY.find(([letter]) => letter === query.get("quality"))?.[0] ?? "";
   const set = (name: string, value: string) =>
     update((q) => {
       if (value) q.set(name, value);
@@ -51,9 +60,10 @@ export function RepositoryList({ service, query: text, onQuery }: AreaProps) {
       {(found) => {
         const wanted = find.trim().toLowerCase();
         const shown = found.repositories.filter(
-          ({ repository, settings, merged_by }) =>
-            [nameOf(repository), settings.project].some((it) => it.toLowerCase().includes(wanted)) &&
-            !(without && (without === "queue" ? !["person", "held"].includes(merged_by) : settings[without])),
+          (r) =>
+            [nameOf(r.repository), r.settings.project].some((it) => it.toLowerCase().includes(wanted)) &&
+            (!show || show[2](r)) &&
+            (!quality || (r.grades && r.grades.quality.letter >= quality)),
         );
         return (
           <>
@@ -67,10 +77,20 @@ export function RepositoryList({ service, query: text, onQuery }: AreaProps) {
                   onChange={(e) => set("find", e.target.value)}
                 />
               </Field>
+              <Field label="Quality">
+                <select className={inputClass} value={quality} onChange={(e) => set("quality", e.target.value)}>
+                  <option value="">Any</option>
+                  {QUALITY.map(([letter, label]) => (
+                    <option key={letter} value={letter}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
               <Field label="Show">
-                <select className={inputClass} value={without ?? ""} onChange={(e) => set("without", e.target.value)}>
+                <select className={inputClass} value={show?.[0] ?? ""} onChange={(e) => set("show", e.target.value)}>
                   <option value="">All</option>
-                  {WITHOUT.map(([key, label]) => (
+                  {SHOW.map(([key, label]) => (
                     <option key={key} value={key}>
                       {label}
                     </option>

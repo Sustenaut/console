@@ -43,8 +43,55 @@ Feature: Repositories, inside the console
         | Those whose update a person merges         | auth       |
 
     Scenario: An address keeps what was looked for
-      When they open "/repositories?find=no&without=protect"
+      When they open "/repositories?find=no&show=unprotected"
       Then the repositories shown are "notes"
+
+    Scenario: The board's grades, each with what took letters off
+      When they open "/repositories"
+      Then "auth" is graded "Quality: B, Security: A, Delivery: C", overall "C"
+      And the "Delivery" of "auth" is explained as "Start at A; The last deploy failed −2; = C"
+      And the "Security" of "auth" is explained as "Start at A; = A"
+      And "lab" is not graded
+
+    Scenario Outline: Only those of a quality, or worse
+      When they open "/repositories"
+      And they choose "<quality>" as "Quality"
+      Then the repositories shown are "<shown>"
+
+      Examples:
+        | quality    | shown               |
+        | Any        | pubsec, auth, notes, lab |
+        | B or worse | auth, notes         |
+        | C or worse | notes               |
+        | D or worse | notes               |
+
+    Scenario: None of the worst quality
+      When they open "/repositories?quality=E"
+      Then the page says "No repository like that."
+
+    Scenario: What the last nightly did, with links
+      When they open "/repositories"
+      Then the nightly of "auth" is "Nightly failed, Nightly pull request #87"
+      And the nightly of "notes" is "Nightly passed, Nightly pull request #5"
+      And the nightly of "pubsec" is "Nightly is running, Nightly pull request #100"
+      And the nightly of "lab" is ""
+
+    Scenario: Only those whose nightly failed, or left a pull request open
+      When they open "/repositories"
+      And they choose "Those whose nightly failed" as "Show"
+      Then the repositories shown are "auth"
+      When they choose "Those with a nightly pull request open" as "Show"
+      Then the repositories shown are "pubsec, auth, notes"
+      When they choose "C or worse" as "Quality"
+      Then the repositories shown are "notes"
+
+    Scenario: An engine older than the page gives no grades and no nightly
+      Given the engine gives no grades and no nightly
+      When they open "/repositories?show=nightly-failed"
+      Then the page says "No repository like that."
+      When they choose "All" as "Show"
+      Then the repositories shown are "pubsec, auth, notes, lab"
+      And the nightly of "auth" is ""
 
     Scenario: What can't be read is said, beside what can
       Given the engine could not read lab
@@ -71,6 +118,16 @@ Feature: Repositories, inside the console
       And the page says "KEYCLOAK_URL"
       And the page says "Main is at abcdef1: Move to the newest Keycloak"
 
+    Scenario: Its grades and its nightly
+      When they open "/repositories/Sustenaut/auth"
+      Then the page says "Overall: C"
+      And the page says "The last deploy failed"
+      And the link "Nightly failed" goes to "https://github.com/job/auth"
+
+    Scenario: A repository the board doesn't grade
+      When they open "/repositories/Sustenaut/lab"
+      Then the page does not say "As the release board grades it"
+
     Scenario: A package that deploys nothing is merged without a switch
       When they open "/repositories/Sustenaut/notes"
       Then the setting "Update merged by the nightly" is "On"
@@ -84,7 +141,7 @@ Feature: Repositories, inside the console
 
     Scenario: Those whose update a person merges have the ones where it applies Terraform
       Given merging pubsec applies Terraform
-      When they open "/repositories?without=queue"
+      When they open "/repositories?show=by-hand"
       Then the repositories shown are "pubsec, auth"
 
     Scenario: The earlier changes, in words

@@ -50,7 +50,8 @@ spec:
             - --oidc-issuer-url=https://auth.sustenaut.eu/realms/team
             - --client-id=console
             - --code-challenge-method=S256
-            - --scope=openid email profile
+            # The engine's audience is in the token only for this scope (Sustenaut/auth's realm/team.json).
+            - --scope=openid email profile for-convergence
             - --http-address=0.0.0.0:4180
             - --upstream=http://app:8080/
             - --redirect-url=https://console.sustenaut.eu/oauth2/callback
@@ -66,7 +67,9 @@ spec:
             # A request from the page's script gets a 401, not the sign-in page.
             - --api-route=^/api/
             - --cookie-refresh=4m
-            - --cookie-name=__Host-console
+            # A session keeps the scopes it began with, so a new scope takes a new name here: everyone's
+            # next page then signs them in again, without asking while they are signed in at auth.
+            - --cookie-name=__Host-console-2
             - --cookie-secure=true
             - --cookie-samesite=lax
             - --skip-provider-button=true

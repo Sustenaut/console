@@ -17,17 +17,26 @@ export function useSlas(service: Service): Fresh<Slas> {
   return useFresh(service, "slas", client.slas, () => MINUTE);
 }
 
-const lasting = (of: Sla) => of.outages?.find((o) => !o.ended);
+const lasting = (of: Sla) => of.outages?.find((o) => !o.ended && o.seconds !== null);
 
-/** Whether its site answers: an outage that lasts says more than one answer does. */
+/** Whether its site answers: the outage that lasts, and what the probe got, also when they differ. */
 function Answers({ of }: { of: Sla }) {
   const down = lasting(of);
-  if (down) return <Tag tone="danger">{`Down since ${day(down.started)}`}</Tag>;
-  return of.uptime && <Answered of={of.answer} />;
+  return (
+    <>
+      {down && <Tag tone="danger">{`Down since ${day(down.started)}`}</Tag>}
+      {of.answer && (!down || of.answer.up) && <Answered of={of.answer} />}
+      {/* Cloud Monitoring checks it too, and the probe not every site. */}
+      {!of.answer && of.outages && !down && <Tag>No outage now</Tag>}
+    </>
+  );
 }
-function Answered({ of }: { of: Answer | null }) {
-  if (!of) return <Tag>Not asked lately</Tag>;
-  return of.up ? <Tag tone="success">Answers</Tag> : <Tag tone="warning">{`Did not answer ${day(of.at)}`}</Tag>;
+function Answered({ of }: { of: Answer }) {
+  return of.up ? (
+    <Tag tone="success">{`Answered ${day(of.at)}`}</Tag>
+  ) : (
+    <Tag tone="warning">{`Did not answer ${day(of.at)}`}</Tag>
+  );
 }
 
 /** How soon each failure of it is noticed, a sentence each. */
@@ -51,10 +60,15 @@ const tiers = ({ uptime, senders }: Sla) => [
 /** Its outages in one line. */
 function recorded(outages: Outage[], days: number): string {
   if (!outages.length) return `No outage recorded in ${days} days.`;
-  const seconds = outages.map((o) => o.seconds);
-  const sum = long(seconds.reduce((a, b) => a + b));
-  if (outages.length === 1) return `1 outage recorded in ${days} days, of ${sum}.`;
-  return `${outages.length} outages recorded in ${days} days, ${sum} together, the longest ${long(Math.max(...seconds))}.`;
+  const known = outages.map((o) => o.seconds).filter((s) => s !== null);
+  const many = `${outages.length} ${outages.length === 1 ? "outage" : "outages"} recorded in ${days} days`;
+  const open = outages.length - known.length;
+  const which = open < outages.length ? `${open} of them` : open === 1 ? "it" : "they";
+  const unsaid = open ? ` How long ${which} lasted was not recorded.` : "";
+  if (!known.length) return `${many}.${unsaid}`;
+  const sum = long(known.reduce((a, b) => a + b));
+  if (known.length === 1) return `${many}, ${open ? "one " : ""}of ${sum}.${unsaid}`;
+  return `${many}, ${sum} together, the longest ${long(Math.max(...known))}.${unsaid}`;
 }
 
 const Unknown = () => (
@@ -117,6 +131,9 @@ export function SlaList({ service }: AreaProps) {
   );
 }
 
+const how = ({ ended, seconds }: Outage) =>
+  seconds === null ? "its end was not recorded" : `${long(seconds)}${ended ? "" : " so far"}`;
+
 /** One service's SLA and its outages, each. Nothing for what has none. */
 export function OneSla({ name, service }: { name: string; service: Service }) {
   const { it, problem } = useSlas(service);
@@ -141,7 +158,7 @@ export function OneSla({ name, service }: { name: string; service: Service }) {
           {of.outages.slice(0, LATEST).map((o) => (
             <li key={o.started} className="grid gap-x-4 sm:grid-cols-[11rem_1fr]">
               <span className="text-sm text-muted">{day(o.started)}</span>
-              <span>{o.ended ? long(o.seconds) : `${long(o.seconds)} so far`}</span>
+              <span>{how(o)}</span>
             </li>
           ))}
         </ol>

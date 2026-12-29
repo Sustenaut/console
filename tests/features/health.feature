@@ -204,9 +204,9 @@ Feature: Health, inside the console
       When they open "/health?tab=slas"
       Then the SLAs are
         | notifier | Down since     | 1 outage recorded in 30 days, of 30 min. When its site doesn't answer, that is noticed within 10 min. When app or e2e goes silent, that is noticed within 5 min. Nobody watches whether batch goes silent. |
-        | auth     | Answers        | 2 outages recorded in 30 days, 1 h 12 min together, the longest 40 min. When its site doesn't answer, that is noticed within 10 min. |
+        | auth     | Answered       | 2 outages recorded in 30 days, 1 h 12 min together, the longest 40 min. When its site doesn't answer, that is noticed within 10 min. |
         | data     | Did not answer | 1 outage recorded in 30 days, of 5 min. When its site doesn't answer, that is noticed within 10 min. |
-        | storage  | Not asked lately | No outage recorded in 30 days. When its site doesn't answer, that is noticed within 10 min. |
+        | storage  | No outage now | No outage recorded in 30 days. When its site doesn't answer, that is noticed within 10 min. |
         | worker   |                | When queue goes silent, that is noticed within 10 min. |
       And the page says "not how much uptime is promised"
       And the link "review" goes to "https://review.example.org/" in a new tab
@@ -222,6 +222,7 @@ Feature: Health, inside the console
       When they open "/health?tab=slas"
       Then the page says "which outages there were is not known now"
       And the page does not say "No outage"
+      And the page does not say "nswered"
       And the page says "that is noticed within 10 min"
 
     Scenario: No service is configured yet
@@ -239,6 +240,24 @@ Feature: Health, inside the console
       When they open "/health/notifier"
       Then the page says "12 outages recorded in 30 days"
       And the page says "and 2 before"
+
+    Scenario: An outage that lasts while the site answers: both are said
+      Given notifier answers the probe though its outage lasts
+      When they open "/health/notifier"
+      Then the page says "Down since"
+      And the page says "Answered"
+
+    Scenario Outline: An outage whose end nobody recorded is counted, with no length and not as lasting
+      Given nobody said that the last <n> outages of auth ended
+      When they open "/health/auth"
+      Then the page says "<said>"
+      And its outages are "<each>"
+      And the page does not say "Down since"
+
+      Examples:
+        | n | said                                                                                    | each                             |
+        | 1 | 2 outages recorded in 30 days, one of 40 min. How long 1 of them lasted was not recorded. | 40 min, its end was not recorded |
+        | 2 | 2 outages recorded in 30 days. How long they lasted was not recorded.                     | its end was not recorded, its end was not recorded |
 
     Scenario: What is no service has no SLA to show
       Given a problem of "Sustenaut/pub-docs", which is no service

@@ -72,8 +72,8 @@ export type Answer = { at: string; up: boolean; detail: string };
 export type Outage = {
   started: string;
   ended: string | null;
-  /** How much of it lies in the days shown. */
-  seconds: number;
+  /** How much of it lies in the days shown; none when nobody said that it ended, though it has. */
+  seconds: number | null;
 };
 export type Sla = {
   name: string;
@@ -82,7 +82,7 @@ export type Sla = {
   /** None for a service that has no site to ask. */
   uptime: Promised | null;
   senders: (Promised & { name: string })[];
-  /** None when it was not asked lately. */
+  /** None when it was not probed lately, or never is. */
   answer: Answer | null;
   /** The newest first; none when they are not known, or the site is not asked. */
   outages: Outage[] | null;

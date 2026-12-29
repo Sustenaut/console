@@ -134,6 +134,7 @@ const slas = (): Slas => ({
     sla("data", { outages: [outage(9000, 5)], answer: answer(false) }),
     sla("notifier", {
       outages: [outage(30)],
+      answer: answer(false),
       senders: [
         { name: "app", tier: "cycle", seconds: 300 },
         { name: "e2e", tier: "cycle", seconds: 300 },
@@ -312,12 +313,18 @@ Given("the SLAs are refused with {string}", (world: World, refused: string) => {
 Given("notifier had {int} outages", (world: World, n: number) => {
   world.slas.services[2].outages = Array.from({ length: n }, (_, i) => outage(60 * (i + 1), 10));
 });
+Given("notifier answers the probe though its outage lasts", (world: World) => {
+  world.slas.services[2].answer = answer(true);
+});
+Given("nobody said that the last {int} outages of auth ended", (world: World, n: number) => {
+  for (const its of world.slas.services[0].outages!.slice(-n)) Object.assign(its, { ended: null, seconds: null });
+});
 Then("the SLAs are", async (_: World, table: DataTable) => {
   const rows = () => screen.getByRole("list", { name: "Services with an SLA" }).children;
   await waitFor(() => rows());
   // The date an outage began is left out: it differs with the day this runs.
   const said = [...rows()].map((it) => [
-    ...[...it.firstElementChild!.children].map((part) => part.textContent!.replace(/ (since|answer) .*/, " $1")),
+    ...[...it.firstElementChild!.children].map((part) => part.textContent!.replace(/(since|answer|Answered) .*/, "$1")),
     [...it.children]
       .slice(1)
       .map((part) => part.textContent)

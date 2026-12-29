@@ -7,14 +7,21 @@ import { clientOf, withRun } from "./client";
 import type { Run, Runs } from "./types";
 import { going } from "./words";
 
+/** How long after a run ended its job is looked at often, in milliseconds: the engine looks for the
+ *  end of a run on GitHub as long. */
+const SOON = 120_000;
+
 /** `every` is how long between two looks while something moves, in milliseconds; `ended` is called when
  *  a run ended, to read again what it may have changed. */
 export function useJobs(service: Service, every: number, ended?: () => void) {
   const client = useMemo(() => clientOf(service), [service]);
-  // What holds a job back can end after its last run did here: the engine asks GitHub once a minute.
-  const jobs = useFresh(service, "jobs", client.jobs, (it) =>
-    it.jobs.some((job) => job.blocked) ? every * 5 : undefined,
-  );
+  // What holds a job back can end after its last run did here, mostly a moment later: the engine
+  // still has to see the end of it on GitHub.
+  const ending = useRef(0);
+  const jobs = useFresh(service, "jobs", client.jobs, (it) => {
+    if (!it.jobs.some((job) => job.blocked)) return undefined;
+    return Date.now() < ending.current ? every : every * 5;
+  });
   const runs = useFresh(service, "runs", client.runs, (it) =>
     it.holds.length || it.operations.some(going) ? every : undefined,
   );
@@ -22,6 +29,7 @@ export function useJobs(service: Service, every: number, ended?: () => void) {
   const before = useRef(open);
   useEffect(() => {
     if (open < before.current) {
+      ending.current = Date.now() + SOON;
       jobs.again();
       ended?.();
     }

@@ -52,6 +52,9 @@ Then("it says the person is {string} with {string}", (world: World, email: strin
 Then("its {string} holds {string}", (world: World, header: string, text: string) => {
   expect(world.answer.headers[header]).toContain(text);
 });
+Then("it leads to {string}", (world: World, to: string) => {
+  expect(world.answer.headers.location).toBe(to);
+});
 Then("it asks {string} what runs", (world: World, at: string) => {
   expect(world.settings?.services).toEqual({ engine: at });
 });

@@ -1,6 +1,6 @@
-// /releases/approved: where GitHub sends a person back to who approves a wave here. What it sent is
-// given to the engine once. An approval GitHub took leads on to the wave; for any other, and whenever
-// the page is opened again, how it went.
+// /releases/approval: where a person who approves a wave here is led when GitHub sends them back. What
+// it sent is in the address's fragment (server/src/returned.ts), and is given to the engine once. An
+// approval GitHub took leads on to the wave; for any other, and whenever the page is opened again, how it went.
 import type { AreaProps } from "@console/contract";
 import { Reading, RefusedCallout, useFresh } from "@console/contract/fresh";
 import { day, runAt } from "@console/jobs";
@@ -129,13 +129,24 @@ function Last({ service, every, onGo, sent }: AreaProps & { sent?: { code: strin
 export function Approved(props: AreaProps) {
   const { query, onQuery } = props;
   const [{ code, state, error }] = useState(() => {
-    const said = new URLSearchParams(query);
+    const said = new URLSearchParams(location.hash.slice(1) || query);
     return { code: said.get("code"), state: said.get("state"), error: said.get("error") };
   });
   // The code leaves the address at once: it would stay in the browser's history.
   useEffect(() => {
-    if (query) onQuery("");
+    if (query || location.hash) onQuery("");
   }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Said, and never passed over: the page would else show an earlier approval as this one.
+  if (error === "unreadable")
+    return (
+      <>
+        <Callout tone="warning">What GitHub sent back can&apos;t be read, so nothing was approved here.</Callout>
+        <Links>
+          <Waits />
+          <Grants />
+        </Links>
+      </>
+    );
   if (error)
     return (
       <>

@@ -28,6 +28,25 @@ Feature: The console's server
     When the same request comes again with the answer's etag
     Then the answer is 304
 
+  Scenario Outline: Who comes back from GitHub is led on, with only what the page needs
+    When a request for "/releases/return<query>" comes
+    Then the answer is 303
+    And it leads to "<to>"
+    And its "cache-control" holds "no-store"
+
+    Examples:
+      | query                                                               | to                                       |
+      | ?code=c1&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth&state=s_1-a   | /releases/approval#code=c1&state=s_1-a   |
+      | ?error=access_denied&error_description=Send+money&state=s1          | /releases/approval#error=access_denied   |
+      |                                                                     | /releases                                |
+      | ?iss=https%3A%2F%2Fgithub.com                                       | /releases                                |
+      | ?code=c1                                                            | /releases/approval#error=unreadable      |
+      | ?state=s1                                                           | /releases/approval#error=unreadable      |
+      | ?code=c1&code=c2&state=s1                                           | /releases/approval#error=unreadable      |
+      | ?code=c1%0d%0aSet-Cookie:a=b&state=s1                               | /releases/approval#error=unreadable      |
+      | ?code=//example.org&state=s1                                        | /releases/approval#error=unreadable      |
+      | ?error=&code=c1&state=s1                                            | /releases/approval#error=unreadable      |
+
   Scenario Outline: What is not there, or not allowed
     When a <method> request for "<path>" comes
     Then the answer is <status>

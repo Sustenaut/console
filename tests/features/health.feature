@@ -390,11 +390,16 @@ Feature: Health, inside the console
         | without a database          | the engine can check and heal notifier                     |
         | that the engine never saw   | the engine refuses what it knows of notifier with 404      |
 
-    Scenario: What was said last stands while the engine doesn't answer
+    Scenario Outline: What was said last stands when the engine answers <status>
       Given notifier's backup "is being tried"
       And the run that tries notifier's backup
       When they open "/health/notifier"
       Then the page says "It is being tried since"
-      When the engine stops telling of notifier as the try ends
-      Then the page says "The engine doesn't answer now. This is what it said last."
+      When the engine answers <status> of notifier as the try ends
+      Then the page says "<said>"
       And the page says "It is being tried since"
+
+      Examples:
+        | status | said                                                              |
+        | 503    | The engine doesn't answer now. This is what the engine said last. |
+        | 403    | Your role doesn't show this now. This is what the engine said last. |

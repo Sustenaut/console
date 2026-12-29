@@ -94,7 +94,11 @@ export function Data({
   return (
     <Panel title="Its data">
       <div className="flex flex-col gap-4">
-        {problem && <p className="m-0 text-sm text-muted">The engine doesn't answer now. This is what it said last.</p>}
+        {problem && (
+          <p className="m-0 text-sm text-muted">
+            {`${problem.status === 403 ? "Your role doesn't show this now." : "The engine doesn't answer now."} This is what the engine said last.`}
+          </p>
+        )}
         {it.map(({ unit, backup }) => (
           <div key={unit} className="flex flex-col gap-3">
             {it.length > 1 && <strong>{unit}</strong>}

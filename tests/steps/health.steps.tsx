@@ -311,8 +311,8 @@ When("the try of notifier's backup fails", (world: World) => {
   world.walked = [{ unit: "app", backup: backup(BACKUPS["failed after one that passed"]) }];
   world.runs = [healed({ id: "heal:9", action: "backup.drill", title: "Try the backup: notifier", area: "health" })];
 });
-When("the engine stops telling of notifier as the try ends", (world: World) => {
-  world.noWalk = 503;
+When("the engine answers {int} of notifier as the try ends", (world: World, status: number) => {
+  world.noWalk = status;
   world.runs = [healed({ id: "heal:9", action: "backup.drill", title: "Try the backup: notifier", area: "health" })];
 });
 Given("the run that tries notifier's backup", (world: World) => {

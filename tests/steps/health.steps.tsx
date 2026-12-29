@@ -5,6 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Given, Then, When, type DataTable } from "quickpickle";
 import { expect } from "vitest";
 import type {
+  Backup,
   Card,
   Health,
   OneHealth,
@@ -14,6 +15,7 @@ import type {
   Slack,
   Slas,
   Trend,
+  Try,
 } from "../../packages/area-health/src/client";
 import { names, service, type Asked } from "./serving";
 import { signingIn, token } from "./trade.steps";
@@ -33,6 +35,9 @@ type World = {
   chart: { status: number; body: unknown };
   runs: Run[];
   no?: { status: number; refused: string };
+  /** What the engine says of notifier's units, and what it refuses that with. */
+  walked: { unit: string; backup?: Backup | null }[];
+  noWalk?: number;
 };
 
 const [OWN, TRADED] = ["dana.access.token", "dana.for-observability"];
@@ -94,6 +99,7 @@ const JOBS = [
   job("needs.check", "Check a service's needs", [at("notifier app"), at("notifier worker"), at("notifier-old app")]),
   job("needs.heal", "Heal a service", [at("notifier app"), at("notifier worker")]),
   job("needs.other", "Something for storage alone", [at("storage app")]),
+  { ...job("backup.drill", "Try a backup", [at("notifier app"), at("auth auth")]), area: "health" },
   { ...job("release.wave", "Release", [at("notifier")]), area: "releases" },
 ];
 const healed = (more: Partial<Run>): Run => ({
@@ -182,8 +188,13 @@ function observability(world: World, what: string): { status: number; body: unkn
 function engine(world: World, what: string): { status: number; body: unknown } {
   const path = what.split(/[ ?]/)[1];
   if (path === "/console/operations") return { status: 200, body: { format: "operations/1", operations: world.runs } };
-  if (world.no) return { status: world.no.status, body: { refused: world.no.refused } };
+  if (world.no && !(path.startsWith("/console/services/") && world.no.status !== 403))
+    return { status: world.no.status, body: { refused: world.no.refused } };
   if (path === "/console/jobs") return { status: 200, body: { jobs: JOBS, problem: "" } };
+  if (path === `/console/services/${at("notifier")}`)
+    return world.noWalk
+      ? { status: world.noWalk, body: { refused: "no" } }
+      : { status: 200, body: { walked: world.walked } };
   if (path === "/console/jobs/runs") return { status: 200, body: { operations: world.runs, holds: [] } };
   return { status: 404, body: {} };
 }
@@ -221,7 +232,15 @@ Given("notifier is down and its database was not backed up, and storage has old 
     until: ago(0),
     points: [0, 1, 5, 4].map((value, i) => ({ at: ago(90 - i * 30), value })),
   };
-  Object.assign(world, { before: [], runs: [], slas: slas(), noSlas: undefined, chart: { status: 200, body: trend } });
+  Object.assign(world, {
+    walked: [],
+    noWalk: undefined,
+    before: [],
+    runs: [],
+    slas: slas(),
+    noSlas: undefined,
+    chart: { status: 200, body: trend },
+  });
   const { at: its, stop } = await service((what) => {
     const { status, body } = observability(world, what);
     return { status, body: JSON.stringify(body) };
@@ -244,6 +263,62 @@ Given("the engine can check and heal notifier", async (world: World) => {
   world.services = { convergence: its };
 });
 
+const tried = (state: Try["state"], days: number, more: Partial<Try> = {}): Try => ({
+  state,
+  at: ago(days * 1440),
+  by: "",
+  run: "heal:9",
+  why: "",
+  backup: ago(days * 1440 + 90),
+  until: ago(days * 1440 + 5),
+  seconds: 154,
+  ...more,
+});
+const backup = (more: Partial<Backup>, unit = "app"): Backup => ({
+  every_days: 30,
+  due: false,
+  last: null,
+  passed: null,
+  job: { id: "backup.drill", values: { unit: at(`notifier ${unit}`) }, blocked: "" },
+  ...more,
+});
+const good = tried("success", 26);
+const BACKUPS: Record<string, Partial<Backup>> = {
+  passed: { last: good, passed: good },
+  "passed, with nothing written after it": { last: tried("success", 1, { until: "" }), passed: good },
+  "passed, and little is known of it": { last: tried("success", 1, { until: "", backup: "", seconds: null }) },
+  "failed after one that passed": { last: tried("failure", 1, { why: "a segment is missing" }), passed: good },
+  "failed the first time": { last: tried("failure", 1, { why: "a segment is missing" }), due: true },
+  "could not start": { last: tried("error", 1, { why: "that unit is frozen", run: "" }), passed: good },
+  "is being tried": { last: tried("started", 0), passed: good },
+  "was never tried": { due: true, every_days: 1 },
+  "is not declared": { every_days: 0, job: null },
+};
+Given("notifier's backup {string}", (world: World, state: string) => {
+  world.walked = [{ unit: "app", backup: backup(BACKUPS[state]) }, { unit: "worker", backup: null }, { unit: "old" }];
+});
+Given("two units of notifier have a database", (world: World) => {
+  const [app, worker] = [backup(BACKUPS.passed), backup({}, "worker")];
+  world.walked = [
+    { unit: "app", backup: app },
+    { unit: "worker", backup: worker },
+  ];
+});
+Given("the engine refuses what it knows of notifier with {int}", (world: World, status: number) => {
+  world.noWalk = status;
+});
+When("the try of notifier's backup fails", (world: World) => {
+  world.walked = [{ unit: "app", backup: backup(BACKUPS["failed after one that passed"]) }];
+  world.runs = [healed({ id: "heal:9", action: "backup.drill", title: "Try the backup: notifier", area: "health" })];
+});
+When("the engine stops telling of notifier as the try ends", (world: World) => {
+  world.noWalk = 503;
+  world.runs = [healed({ id: "heal:9", action: "backup.drill", title: "Try the backup: notifier", area: "health" })];
+});
+Given("the run that tries notifier's backup", (world: World) => {
+  const run = { id: "heal:9", action: "backup.drill", title: "Try the backup: notifier", area: "health" };
+  world.runs = [healed({ ...run, state: "running", step: "Restoring", ended_at: null })];
+});
 Given("nothing is wrong", (world: World) => {
   world.health.services = [];
 });

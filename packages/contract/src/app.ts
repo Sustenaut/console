@@ -39,6 +39,8 @@ export type AreaProps = {
   service: Service;
   /** The service that starts jobs and keeps their runs, for what the area shows of them. */
   jobs: Service;
+  /** The service that looks at what each service needs, its database's backup among it. */
+  services: Service;
   /** How often to ask after something that moves, in milliseconds. */
   every: number;
 };

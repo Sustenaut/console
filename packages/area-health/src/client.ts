@@ -125,6 +125,38 @@ export const clientOf = ({ get }: Service) => ({
     get<Trend>(`/chart?${new URLSearchParams({ rule, started: key, subject }).toString()}`),
 });
 
+/** One try of a backup: restored beside the live database, checked and deleted. */
+export type Try = {
+  state: "started" | "success" | "failure" | "error";
+  at: string;
+  /** Who asked, "" for the engine itself. */
+  by: string;
+  /** Its run, "" for one that could not start. */
+  run: string;
+  why: string;
+  /** When the base backup was made. */
+  backup: string;
+  /** The last thing written that the copy has, "" for nothing since the base backup. */
+  until: string;
+  seconds: number | null;
+};
+export type Backup = {
+  /** How often the engine tries it by itself, 0 for never. */
+  every_days: number;
+  due: boolean;
+  last: Try | null;
+  passed: Try | null;
+  /** What tries it now; none when no state repository declares it. */
+  job: { id: string; values: { unit: string }; blocked: string } | null;
+};
+/** The backups of a repository's units that have a database, from the engine's own /console/services. */
+export const backupsOf =
+  ({ get }: Service) =>
+  (repository: string) =>
+    get<{ walked: { unit: string; backup?: Backup | null }[] }>(`/${named(repository)}`).then(({ walked }) =>
+      walked.flatMap(({ unit, backup }) => (backup ? [{ unit, backup }] : [])),
+    );
+
 /** What a job is called on the page of the one service it is for. */
 const CALLED: Record<string, string> = { "needs.check": "Check its needs", "needs.heal": "Heal what is missing" };
 

@@ -9,6 +9,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import type { Config } from "./config";
 import { pass, refused, routes } from "./pass";
+import { RETURN, returned } from "./returned";
 import { SignedOut, trading } from "./trade";
 import { running } from "./work";
 
@@ -111,6 +112,7 @@ export function createHandler({ sites, services, traded, signIn, publicDir }: Co
       return;
     }
     if (path.startsWith("/api/")) return text(404, "not found\n");
+    if (path === RETURN) return text(303, "", { location: returned(req.url!.slice(path.length)) });
     // Every other address is a page of the console: its script draws it, or says there is none.
     return send(200, "text/html; charset=utf-8", page);
   };

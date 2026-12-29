@@ -258,8 +258,8 @@ Feature: Releases, inside the console
 
     Scenario: GitHub sends them back, and they are led on to the wave
       Given the wave of tool can be approved here, at "https://github.com/login/oauth/authorize?client_id=a&state=s1"
-      When they open "/releases/approved?code=c1&state=s1"
-      Then the address is "/releases/approved"
+      When they open "/releases/approval#code=c1&state=s1"
+      Then the address is "/releases/approval"
       And the page is headed "Your approval"
       And the page says "Approving the wave"
       And the engine was given GitHub's code once
@@ -268,7 +268,7 @@ Feature: Releases, inside the console
 
     Scenario: Their last approval can be looked at again, with GitHub's record
       Given GitHub has the approval on record
-      When they open "/releases/approved"
+      When they open "/releases/approval"
       Then the page says "Approved by dana-gh on GitHub"
       And the page says "Wave w1, "
       And the page says "dana-gh: approved, “Approved in the console”"
@@ -279,13 +279,13 @@ Feature: Releases, inside the console
 
     Scenario: They stay for what they must still do
       Given what they authorise for this approval may still stand
-      When they open "/releases/approved?code=c1&state=s1"
+      When they open "/releases/approval#code=c1&state=s1"
       Then the page says "What you authorised may still stand"
-      And the address is "/releases/approved"
+      And the address is "/releases/approval"
 
     Scenario Outline: What came of it is said in words
       Given their last approval was "<state>", saying "<said>"
-      When they open "/releases/approved"
+      When they open "/releases/approval"
       Then the page says "<title>"
       And the page says "<said>"
       And the link "<link>" goes to "https://github.com/Sustenaut/controlplane/actions/runs/7" in a new tab
@@ -299,14 +299,14 @@ Feature: Releases, inside the console
 
     Scenario: An authorisation that may still stand is theirs to end
       Given their last approval was taken, but may still stand at GitHub
-      When they open "/releases/approved"
+      When they open "/releases/approval"
       Then the page says "What you authorised may still stand"
       And the link "Apps you authorised at GitHub" goes to "https://github.com/settings/apps/authorizations" in a new tab
 
     Scenario Outline: A code that came to nothing never passes for an earlier approval
       Given their last approval was taken, but may still stand at GitHub
       And the engine answers GitHub's code with <status> "<said>"
-      When they open "/releases/approved?code=c1&state=s1"
+      When they open "/releases/approval#code=c1&state=s1"
       Then the page says "<said>"
       And the page says "The engine has no outcome of the approval you just gave at GitHub."
       And the page shows an earlier approval, of "w1"
@@ -320,7 +320,7 @@ Feature: Releases, inside the console
     Scenario: An answer lost on its way doesn't matter once the engine says how it went
       Given the engine is at work on their approval
       And the engine answers GitHub's code with 502 "The service did not answer as it should."
-      When they open "/releases/approved?code=c1&state=s1"
+      When they open "/releases/approval#code=c1&state=s1"
       Then the page says "Approving the wave"
       And the page does not say "The service did not answer"
       When GitHub has the approval on record
@@ -331,7 +331,7 @@ Feature: Releases, inside the console
       Given their last approval was taken, but may still stand at GitHub
       And the engine answers GitHub's code with 503 "The engine is starting"
       And the last approval can't be read
-      When they open "/releases/approved?code=c1&state=s1"
+      When they open "/releases/approval#code=c1&state=s1"
       Then there is a button "Try again"
       And the page does not say "Approved by dana-gh"
       When the last approval can be read again
@@ -342,13 +342,13 @@ Feature: Releases, inside the console
 
     Scenario: What came of an older press is shown, and not the newer one's approval
       Given a newer approval of theirs was taken
-      When they open "/releases/approved?code=c1&state=s1"
+      When they open "/releases/approval#code=c1&state=s1"
       Then the page says "A newer press took its place."
       And the page does not say "Approved by dana-gh"
 
     Scenario: A code that came to nothing, with no approval before it
       Given the engine answers GitHub's code with 409 "There is no approval of yours that waits"
-      When they open "/releases/approved?code=c1&state=s1"
+      When they open "/releases/approval#code=c1&state=s1"
       Then the page says "There is no approval of yours that waits"
       And the page says "The engine has no outcome of the approval you just gave at GitHub."
       And the page does not say "An earlier approval of yours"
@@ -356,8 +356,8 @@ Feature: Releases, inside the console
       And the link "See what waits" goes to "/releases"
 
     Scenario Outline: They said no at GitHub
-      When they open "/releases/approved?error=<error>&error_description=Send+money&state=s1"
-      Then the address is "/releases/approved"
+      When they open "/releases/approval#error=<error>&error_description=Send+money&state=s1"
+      Then the address is "/releases/approval"
       And the page says "<said>"
       And the page does not say "Send money"
       And the link "See what waits" goes to "/releases"
@@ -368,6 +368,23 @@ Feature: Releases, inside the console
         | access_denied         | You did not authorise it at GitHub, so nothing was approved. |
         | application_suspended | GitHub did not authorise it, so nothing was approved.        |
 
+    Scenario: What GitHub sent back can't be read
+      Given their last approval was taken, but may still stand at GitHub
+      When they open "/releases/approval#error=unreadable"
+      Then the address is "/releases/approval"
+      And the page says "What GitHub sent back can't be read, so nothing was approved here."
+      And the page does not say "Approved by dana-gh"
+      And the link "Apps you authorised at GitHub" goes to "https://github.com/settings/apps/authorizations" in a new tab
+      And the engine was given no code
+
+    Scenario: GitHub's answer at the address it had before is taken too
+      Given the wave of tool can be approved here, at "https://github.com/login/oauth/authorize?client_id=a&state=s1"
+      When they open "/releases/approved?code=c1&state=s1"
+      Then the address is "/releases/approved"
+      And the engine was given GitHub's code once
+      When GitHub has the approval on record
+      Then the address is "/jobs/runs/wave:w1"
+
     Scenario: Nothing was approved here lately
-      When they open "/releases/approved"
+      When they open "/releases/approval"
       Then the page says "You have approved no wave here since the engine started."

@@ -47,8 +47,11 @@ the address; the app draws the rest and knows nothing of its neighbours.
 
 **A release wave is approved here as the person themselves.** The engine answers the press with
 GitHub's address, which is the only one a press opens; GitHub asks them to authorise "Sustenaut
-console approvals" and sends them back to `/releases/approved`. That page takes GitHub's code out of
-the address, gives it to the engine once, and shows what GitHub then has on record. This server and
+console approvals" and sends them back to `/releases/return`. The server draws no page there: it leads
+them on to `/releases/approval` with GitHub's code in the fragment and nothing else GitHub added
+(`server/src/returned.ts`), since Chrome once took a page at GitHub's own long address for phishing.
+That page takes the code out of the address, gives it to the engine once, and shows what GitHub then
+has on record. This server and
 the browser never hold a token of theirs. Approving on GitHub stays possible beside it.
 
 **Health never calls clear what it can't know.** Observability says whether anything is missing from

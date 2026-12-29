@@ -184,7 +184,7 @@ Then("there is a button {string}", async (_: World, name: string) => {
 });
 // Waits: a page tidies its address just after it is drawn.
 Then("the address is {string}", (_: World, path: string) =>
-  waitFor(() => expect(location.pathname + location.search).toBe(path)),
+  waitFor(() => expect(location.pathname + location.search + location.hash).toBe(path)),
 );
 Then("the window is titled {string}", (_: World, title: string) => {
   expect(document.title).toBe(title);

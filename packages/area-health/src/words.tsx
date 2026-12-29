@@ -10,12 +10,18 @@ const SAID: Record<Severity, [string, Tone]> = {
 };
 export const Severe = ({ of }: { of: Severity }) => <Tag tone={SAID[of][1]}>{SAID[of][0]}</Tag>;
 
-const list = new Intl.ListFormat("en-GB");
-/** Several titles in one line. */
-export const all = (titles: string[]) => list.format([...new Set(titles)]);
+const LISTS = { and: new Intl.ListFormat("en-GB"), or: new Intl.ListFormat("en-GB", { type: "disjunction" }) };
+/** Several titles or names in one line. */
+export const all = (titles: string[], by: keyof typeof LISTS = "and") => LISTS[by].format([...new Set(titles)]);
 
-export function lasted(from: string, to: string): string {
-  const minutes = Math.round((Date.parse(to) - Date.parse(from)) / 60_000);
+/** What a list's row looks like: the whole of it leads somewhere. */
+export const row =
+  "relative flex flex-col gap-1 rounded-panel border border-rule bg-surface px-5 py-4 hover:outline-2 hover:outline-accent";
+
+export const lasted = (from: string, to: string) => long((Date.parse(to) - Date.parse(from)) / 1000);
+/** So many seconds, as a person says it. */
+export function long(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
   if (minutes < 60) return `${Math.max(1, minutes)} min`;
   if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
   return `${Math.round(minutes / 1440)} days`;

@@ -197,3 +197,57 @@ Feature: Health, inside the console
         | path          | name |
         | /health/nope  | nope |
         | /health/%zz   | %zz  |
+
+  Rule: What was promised, and what was recorded
+
+    Scenario: Each service, those that are down first
+      When they open "/health?tab=slas"
+      Then the SLAs are
+        | notifier | Down since     | 1 outage recorded in 30 days, of 30 min. When its site doesn't answer, that is noticed within 10 min. When app or e2e goes silent, that is noticed within 5 min. Nobody watches whether batch goes silent. |
+        | auth     | Answers        | 2 outages recorded in 30 days, 1 h 12 min together, the longest 40 min. When its site doesn't answer, that is noticed within 10 min. |
+        | data     | Did not answer | 1 outage recorded in 30 days, of 5 min. When its site doesn't answer, that is noticed within 10 min. |
+        | storage  | Not asked lately | No outage recorded in 30 days. When its site doesn't answer, that is noticed within 10 min. |
+        | worker   |                | When queue goes silent, that is noticed within 10 min. |
+      And the page says "not how much uptime is promised"
+      And the link "review" goes to "https://review.example.org/" in a new tab
+
+    Scenario: The tab is one of two, and each has its address
+      When they open "/health"
+      And they open the tab "SLAs"
+      Then the address is "/health?tab=slas"
+      And the page says "notifier"
+
+    Scenario: Nothing is called fine while the outages are not known
+      Given BigQuery did not answer observability about the SLAs
+      When they open "/health?tab=slas"
+      Then the page says "which outages there were is not known now"
+      And the page does not say "No outage"
+      And the page says "that is noticed within 10 min"
+
+    Scenario: No service is configured yet
+      Given observability has no services yet
+      When they open "/health?tab=slas"
+      Then the page says "No service has an SLA here."
+
+    Scenario: One service has its own on its page
+      When they open "/health/auth"
+      Then its outages are "40 min, 32 min"
+      And the page says "Tier: tight"
+
+    Scenario: An outage that lasts is counted so far, and only the newest are listed
+      Given notifier had 12 outages
+      When they open "/health/notifier"
+      Then the page says "12 outages recorded in 30 days"
+      And the page says "and 2 before"
+
+    Scenario: What is no service has no SLA to show
+      Given a problem of "Sustenaut/pub-docs", which is no service
+      When they open "/health/Sustenaut/pub-docs"
+      Then the page says "No job here reaches it"
+      And the page does not say "Its SLA"
+
+    Scenario: The rest of a service's page stands without its SLA
+      Given the SLAs are refused with "Try again in a moment."
+      When they open "/health/notifier"
+      Then the page says "Try again in a moment."
+      And the page says "It does not answer"

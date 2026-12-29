@@ -16,6 +16,14 @@ export const health: Area = {
       at: { path: "/health" },
     },
     {
+      id: "health.slas",
+      title: "See the SLAs and the outages",
+      help: "How soon each service's failure is noticed, whether it answers, and its outages of the last 30 days.",
+      words: ["sla", "uptime", "outage", "down", "tier", "availability", "report"],
+      permissions: ["observability"],
+      at: { path: "/health?tab=slas" },
+    },
+    {
       id: "health.trends",
       title: "Look for a cause in the trends",
       help: "The last day's calls by plugin, their errors, every sender and the page times.",

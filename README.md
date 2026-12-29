@@ -56,6 +56,10 @@ its answer: a source that did not answer, rules that did not run or could not. `
 those in a line, and "Nothing is wrong" only when there is none. What brings a service back is the
 engine's own jobs, offered on the service's page to those whose role starts them.
 
+**An SLA here says how soon a failure is noticed.** `/health?tab=slas` shows that beside each
+service's recorded outages of the last 30 days, and never one as a share of the other: nobody has
+promised an uptime. Outages that are not known are said to be so, never to be none.
+
 **No page waits for its service.** An area opens on its help and shows every tab at once; what they
 hold is read meanwhile (`useFresh`), with the last answer below until the new one comes and a line
 that says how old it is. It is kept in memory alone, until the console is closed or loaded again.

@@ -65,6 +65,38 @@ export type Trend = {
   points: { at: string; value: number }[];
 };
 
+/** How soon a failure is noticed, by its SLA; none when nobody watches for it. */
+export type Promised = { tier: string; seconds: number | null };
+/** What the uptime probe got from a site last. */
+export type Answer = { at: string; up: boolean; detail: string };
+export type Outage = {
+  started: string;
+  ended: string | null;
+  /** How much of it lies in the days shown. */
+  seconds: number;
+};
+export type Sla = {
+  name: string;
+  repository: string;
+  address: string;
+  /** None for a service that has no site to ask. */
+  uptime: Promised | null;
+  senders: (Promised & { name: string })[];
+  /** None when it was not asked lately. */
+  answer: Answer | null;
+  /** The newest first; none when they are not known, or the site is not asked. */
+  outages: Outage[] | null;
+};
+export type Slas = {
+  at: string;
+  /** How many days the outages are of. */
+  days: number;
+  unanswered: string[];
+  services: Sla[];
+  /** Sites that are asked and have no SLA. */
+  others: { name: string; address: string; answer: Answer }[];
+};
+
 /** A name as an address has it; a repository's keeps its slash. */
 const named = (name: string) => name.split("/").map(encodeURIComponent).join("/");
 export const pageOf = (name: string) => `/health/${named(name)}`;
@@ -80,6 +112,7 @@ export function nameIn(path: string): string {
 export const clientOf = ({ get }: Service) => ({
   now: () => get<Health>(""),
   one: (name: string) => get<OneHealth>(`/services/${named(name)}`),
+  slas: () => get<Slas>("/slas"),
   trend: ({ rule, key, subject }: Signal) =>
     get<Trend>(`/chart?${new URLSearchParams({ rule, started: key, subject }).toString()}`),
 });

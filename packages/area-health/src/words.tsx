@@ -30,7 +30,7 @@ export function long(seconds: number): string {
 /** What Slack was told of something that happened then, in a few words; nothing when nobody knows. */
 export function told(slack: Slack, happened: string): string {
   if (slack.state === "told") return `Slack was told ${lasted(happened, slack.at)} later`;
-  return { left_out: "not one for Slack", not_told: "Slack was not told", unknown: "" }[slack.state];
+  return { left_out: "not one for Slack", not_told: "Slack has not been told", unknown: "" }[slack.state];
 }
 
 /** Who was told of a problem that is open. */
@@ -41,7 +41,7 @@ export function Told({ of: { slack, phone } }: { of: Signal }) {
       ? `Slack, ${day(began.at)}.`
       : {
           left_out: "Nobody in Slack: the notifier is set not to post this.",
-          not_told: "Slack has not been told yet.",
+          not_told: "Slack has not been told.",
           unknown: "It is not known whether Slack was.",
         }[began.state];
   return (
@@ -49,7 +49,7 @@ export function Told({ of: { slack, phone } }: { of: Signal }) {
       <strong>Who was told: </strong>
       {said}
       {phone &&
-        " Cloud Monitoring is set to page through iLert for incidents like this. Whether that reached anyone is not known here."}
+        " Cloud Monitoring pages through iLert for most incidents like this, but for a few senders it is set not to. Whether anyone was reached is not known here."}
     </p>
   );
 }

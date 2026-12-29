@@ -138,13 +138,13 @@ Feature: Health, inside the console
         | state    | said                                                    |
         | told     | Slack,                                                  |
         | left_out | Nobody in Slack: the notifier is set not to post this. |
-        | not_told | Slack has not been told yet.                            |
+        | not_told | Slack has not been told.                                |
         | unknown  | It is not known whether Slack was.                      |
 
     Scenario: What pages a phone says so, and not that anyone answered
       Given what is wrong with notifier pages a phone
       When they open "/health/notifier"
-      Then the page says "Cloud Monitoring is set to page through iLert for incidents like this. Whether that reached anyone is not known here."
+      Then the page says "Cloud Monitoring pages through iLert for most incidents like this, but for a few senders it is set not to."
 
     Scenario Outline: What happened says what Slack was told
       Given an earlier problem of notifier, its start <start> and its end <end>
@@ -155,12 +155,12 @@ Feature: Health, inside the console
       Examples:
         | start    | end      | began                      | ended                      |
         | told     | told     | Slack was told 3 min later | Slack was told 2 min later |
-        | left_out | not_told | not one for Slack          | Slack was not told         |
+        | left_out | not_told | not one for Slack          | Slack has not been told    |
 
     Scenario: What is no longer known of Slack is said once
       Given an earlier problem of notifier, its start unknown and its end unknown
       When they open "/health/notifier"
-      Then the page says "Whether Slack was told is kept for a week after a problem ends."
+      Then the page says "For some of these it is not known whether Slack was told"
 
     Scenario: What Slack was told can't be read
       Given what Slack was told can't be read

@@ -77,8 +77,10 @@ function leftOut(
   const out: string[] = [];
   if (unanswered.length) out.push("Some of its problems may be missing: not everything answered, as said above.");
   if (!told && open.length + ended.length) out.push("Whether Slack was told could not be read.");
-  else if (ended.some((s) => s.slack.ended?.state === "unknown"))
-    out.push("Whether Slack was told is kept for a week after a problem ends.");
+  else if (ended.some(({ slack }) => [slack.began.state, slack.ended?.state].includes("unknown")))
+    out.push(
+      "For some of these it is not known whether Slack was told: the notifier forgets a problem a week after it ends, and did not always record this.",
+    );
   if (!repository || (it && !problem)) return out; // no run can be about it, or all were read
   if (!problem) out.push("The engine's runs are still being read.");
   else if (problem.status === 403) out.push("The engine's runs are not here: they need the role convergence.");

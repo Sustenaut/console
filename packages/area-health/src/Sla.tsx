@@ -1,0 +1,171 @@
+// What was promised of each service and what was recorded: the SLAs tab of /health, and one
+// service's own part of its page. An SLA here says how soon a failure is noticed, and no more: the
+// page never sets the outages against a promise that nobody made.
+import type { AreaProps, Service } from "@console/contract";
+import { Reading, RefusedCallout, useFresh, type Fresh } from "@console/contract/fresh";
+import { day } from "@console/jobs";
+import { Callout, OutLink, Tag } from "@sustenaut/ui";
+import { useMemo } from "react";
+import { clientOf, pageOf, type Answer, type Outage, type Promised, type Sla, type Slas } from "./client";
+import { all, long, row } from "./words";
+
+const MINUTE = 60_000; // what observability keeps an answer for
+const LATEST = 10; // outages on a service's page, the newest
+
+export function useSlas(service: Service): Fresh<Slas> {
+  const client = useMemo(() => clientOf(service), [service]);
+  return useFresh(service, "slas", client.slas, () => MINUTE);
+}
+
+const lasting = (of: Sla) => of.outages?.find((o) => !o.ended && o.seconds !== null);
+
+/** Whether its site answers: the outage that lasts, and what the probe got, also when they differ. */
+function Answers({ of }: { of: Sla }) {
+  const down = lasting(of);
+  return (
+    <>
+      {down && <Tag tone="danger">{`Down since ${day(down.started)}`}</Tag>}
+      {of.answer && (!down || of.answer.up) && <Answered of={of.answer} />}
+      {/* Cloud Monitoring checks it too, and the probe not every site. */}
+      {!of.answer && of.outages && !down && <Tag>No outage now</Tag>}
+    </>
+  );
+}
+function Answered({ of }: { of: Answer }) {
+  return of.up ? (
+    <Tag tone="success">{`Answered ${day(of.at)}`}</Tag>
+  ) : (
+    <Tag tone="warning">{`Did not answer ${day(of.at)}`}</Tag>
+  );
+}
+
+/** How soon each failure of it is noticed, a sentence each. */
+function promises({ uptime, senders }: Sla): string[] {
+  const out: string[] = [];
+  if (uptime?.seconds) out.push(`When its site doesn't answer, that is noticed within ${long(uptime.seconds)}.`);
+  const within = new Map<number | null, string[]>();
+  for (const { name, seconds } of senders) within.set(seconds, [...(within.get(seconds) ?? []), name]);
+  for (const [seconds, names] of within)
+    out.push(
+      seconds
+        ? `When ${all(names, "or")} goes silent, that is noticed within ${long(seconds)}.`
+        : `Nobody watches whether ${all(names, "or")} goes silent.`,
+    );
+  return out;
+}
+const tiers = ({ uptime, senders }: Sla) => [
+  ...new Set([uptime, ...senders].filter((p): p is Promised => !!p).map((p) => p.tier)),
+];
+
+/** Its outages in one line. */
+function recorded(outages: Outage[], days: number): string {
+  if (!outages.length) return `No outage recorded in ${days} days.`;
+  const known = outages.map((o) => o.seconds).filter((s) => s !== null);
+  const many = `${outages.length} ${outages.length === 1 ? "outage" : "outages"} recorded in ${days} days`;
+  const open = outages.length - known.length;
+  const which = open < outages.length ? `${open} of them` : open === 1 ? "it" : "they";
+  const unsaid = open ? ` How long ${which} lasted was not recorded.` : "";
+  if (!known.length) return `${many}.${unsaid}`;
+  const sum = long(known.reduce((a, b) => a + b, 0));
+  if (known.length === 1) return `${many}, ${open ? "one " : ""}of ${sum}.${unsaid}`;
+  return `${many}, ${sum} together, the longest ${long(Math.max(...known))}.${unsaid}`;
+}
+
+const Unknown = () => (
+  <Callout tone="warning">
+    BigQuery didn't answer, so whether the sites answer and which outages there were is not known now.
+  </Callout>
+);
+
+function Row({ of, days }: { of: Sla; days: number }) {
+  return (
+    <li className={row}>
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {/* The whole row leads there. */}
+        <a className="font-bold break-all text-ink after:absolute after:inset-0" href={pageOf(of.name)}>
+          {of.name}
+        </a>
+        <Answers of={of} />
+      </span>
+      {of.outages && <span>{recorded(of.outages, days)}</span>}
+      <span className="text-sm text-muted">{promises(of).join(" ")}</span>
+    </li>
+  );
+}
+
+export function SlaList({ service }: AreaProps) {
+  const slas = useSlas(service);
+  return (
+    <Reading of={slas} what="the SLAs">
+      {({ services, others, days, unanswered }) => (
+        <>
+          <p className="m-0 max-w-prose">
+            An SLA says how soon a failure is noticed, not how much uptime is promised. An outage is recorded once
+            several places outside could not reach the site, so it begins a little after the failure did.
+          </p>
+          {unanswered.length > 0 && <Unknown />}
+          {!services.length && <p className="m-0">No service has an SLA here.</p>}
+          <ul aria-label="Services with an SLA" className="m-0 flex list-none flex-col gap-3 p-0">
+            {[...services]
+              .sort((a, b) => Number(!lasting(a)) - Number(!lasting(b)))
+              .map((of) => (
+                <Row key={of.name} of={of} days={days} />
+              ))}
+          </ul>
+          {others.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="m-0 font-display text-lg font-extrabold">Looked at, with no SLA</h2>
+              <ul aria-label="Looked at, with no SLA" className="m-0 flex list-none flex-col gap-2 p-0">
+                {others.map(({ name, address, answer }) => (
+                  <li key={name} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <OutLink href={address}>{name}</OutLink>
+                    <Answered of={answer} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
+    </Reading>
+  );
+}
+
+const how = ({ ended, seconds }: Outage) =>
+  seconds === null ? "its end was not recorded" : `${long(seconds)}${ended ? "" : " so far"}`;
+
+/** One service's SLA and its outages, each. Nothing for what has none. */
+export function OneSla({ name, service }: { name: string; service: Service }) {
+  const { it, problem } = useSlas(service);
+  if (!it) return problem ? <RefusedCallout problem={problem} /> : <p className="m-0 text-muted">Reading its SLA…</p>;
+  const of = it.services.find((s) => s.name === name);
+  if (!of || !tiers(of).length) return <p className="m-0">It has no SLA.</p>;
+  return (
+    <div className="flex flex-col gap-3">
+      {it.unanswered.length > 0 && <Unknown />}
+      <span>
+        <Answers of={of} />
+      </span>
+      {promises(of).map((said) => (
+        <p key={said} className="m-0">
+          {said}
+        </p>
+      ))}
+      <p className="m-0 text-sm text-muted">{`Tier: ${tiers(of).join(", ")}`}</p>
+      {of.outages && <p className="m-0">{recorded(of.outages, it.days)}</p>}
+      {!!of.outages?.length && (
+        <ol aria-label="Outages" className="m-0 flex list-none flex-col gap-2 p-0">
+          {of.outages.slice(0, LATEST).map((o) => (
+            <li key={o.started} className="grid gap-x-4 sm:grid-cols-[11rem_1fr]">
+              <span className="text-sm text-muted">{day(o.started)}</span>
+              <span>{how(o)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {(of.outages?.length ?? 0) > LATEST && (
+        <p className="m-0 text-sm text-muted">{`and ${of.outages!.length - LATEST} before`}</p>
+      )}
+    </div>
+  );
+}

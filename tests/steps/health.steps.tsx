@@ -4,7 +4,7 @@ import type { Job, Run } from "@console/jobs";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Given, Then, When, type DataTable } from "quickpickle";
 import { expect } from "vitest";
-import type { Card, Health, OneHealth, Signal, Trend } from "../../packages/area-health/src/client";
+import type { Card, Health, OneHealth, Outage, Signal, Sla, Slas, Trend } from "../../packages/area-health/src/client";
 import { names, service, type Asked } from "./serving";
 import { signingIn, token } from "./trade.steps";
 
@@ -15,6 +15,9 @@ type World = {
   signIn: Asked["signIn"];
   stops: (() => void)[];
   health: Health;
+  slas: Slas;
+  /** What the SLAs are refused with. */
+  noSlas?: string;
   /** What one service's page has besides what is open. */
   before: Signal[];
   chart: { status: number; body: unknown };
@@ -105,10 +108,51 @@ const healed = (more: Partial<Run>): Run => ({
   ...more,
 });
 
+const answer = (up: boolean) => ({ at: ago(3), up, detail: up ? "HTTP 200" : "HTTP 503, not 200" });
+const tight = { tier: "tight", seconds: 600 };
+const sla = (name: string, more: Partial<Sla> = {}): Sla => ({
+  name,
+  repository: at(name),
+  address: `https://${name}.example.org/`,
+  uptime: tight,
+  senders: [],
+  answer: answer(true),
+  outages: [],
+  ...more,
+});
+const outage = (began: number, minutes?: number): Outage => ({
+  started: ago(began),
+  ended: minutes === undefined ? null : ago(began - minutes),
+  seconds: (minutes ?? began) * 60,
+});
+const slas = (): Slas => ({
+  at: ago(0),
+  days: 30,
+  unanswered: [],
+  services: [
+    sla("auth", { outages: [outage(9000, 40), outage(20000, 32)] }),
+    sla("data", { outages: [outage(9000, 5)], answer: answer(false) }),
+    sla("notifier", {
+      outages: [outage(30)],
+      answer: answer(false),
+      senders: [
+        { name: "app", tier: "cycle", seconds: 300 },
+        { name: "e2e", tier: "cycle", seconds: 300 },
+        { name: "batch", tier: "quiet", seconds: null },
+      ],
+    }),
+    sla("storage", { answer: null }),
+    sla("worker", { uptime: null, address: "", answer: null, outages: null, senders: [{ ...tight, name: "queue" }] }),
+  ],
+  others: [{ name: "review", address: "https://review.example.org/", answer: answer(true) }],
+});
+
 function observability(world: World, what: string): { status: number; body: unknown } {
   const path = what.split(/[ ?]/)[1];
   if (path === "/console/health") return { status: 200, body: world.health };
   if (path === "/console/health/chart") return world.chart;
+  if (path === "/console/health/slas")
+    return world.noSlas ? { status: 503, body: { refused: world.noSlas } } : { status: 200, body: world.slas };
   const name = path.replace("/console/health/services/", "");
   const { services, watching, ended, ...known } = world.health;
   const its = services.find((s) => s.name === name);
@@ -117,7 +161,7 @@ function observability(world: World, what: string): { status: number; body: unkn
   const one: Omit<OneHealth, keyof typeof known> = {
     name,
     repository: its?.repository ?? at(name),
-    service: true,
+    service: its?.service ?? true,
     open: [...(its?.signals ?? []), ...watching.filter((s) => s.about === name)],
     ended: [...world.before, ...ended].filter((s) => s.about === name),
   };
@@ -164,7 +208,7 @@ Given("notifier is down and its database was not backed up, and storage has old 
     until: ago(0),
     points: [0, 1, 5, 4].map((value, i) => ({ at: ago(90 - i * 30), value })),
   };
-  Object.assign(world, { before: [], runs: [], chart: { status: 200, body: trend } });
+  Object.assign(world, { before: [], runs: [], slas: slas(), noSlas: undefined, chart: { status: 200, body: trend } });
   const { at: its, stop } = await service((what) => {
     const { status, body } = observability(world, what);
     return { status, body: JSON.stringify(body) };
@@ -253,6 +297,44 @@ Given("they hold the role {string} alone", (world: World, role: string) => {
 });
 Given("the engine can't say which jobs there are: {string}", (world: World, refused: string) => {
   world.no = { status: 503, refused };
+});
+
+Given("BigQuery did not answer observability about the SLAs", (world: World) => {
+  world.slas.unanswered = ["bigquery"];
+  world.slas.others = [];
+  for (const its of world.slas.services) Object.assign(its, { answer: null, outages: null });
+});
+Given("observability has no services yet", (world: World) => {
+  world.slas.services = [];
+});
+Given("the SLAs are refused with {string}", (world: World, refused: string) => {
+  world.noSlas = refused;
+});
+Given("notifier had {int} outages", (world: World, n: number) => {
+  world.slas.services[2].outages = Array.from({ length: n }, (_, i) => outage(60 * (i + 1), 10));
+});
+Given("notifier answers the probe though its outage lasts", (world: World) => {
+  world.slas.services[2].answer = answer(true);
+});
+Given("nobody said that the last {int} outages of auth ended", (world: World, n: number) => {
+  for (const its of world.slas.services[0].outages!.slice(-n)) Object.assign(its, { ended: null, seconds: null });
+});
+Then("the SLAs are", async (_: World, table: DataTable) => {
+  const rows = () => screen.getByRole("list", { name: "Services with an SLA" }).children;
+  await waitFor(() => rows());
+  // The date an outage began is left out: it differs with the day this runs.
+  const said = [...rows()].map((it) => [
+    ...[...it.firstElementChild!.children].map((part) => part.textContent!.replace(/(since|answer|Answered) .*/, "$1")),
+    [...it.children]
+      .slice(1)
+      .map((part) => part.textContent)
+      .join(" "),
+  ]);
+  expect(said).toEqual(table.raw().map((cells) => cells.filter((cell) => cell)));
+});
+Then("its outages are {string}", async (_: World, said: string) => {
+  const its = (await list("Outages")).getAllByRole("listitem").map((it) => it.lastElementChild!.textContent);
+  expect(its).toEqual(names(said));
 });
 
 const list = async (title: string) => within(await screen.findByRole("list", { name: title }));

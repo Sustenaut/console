@@ -7,6 +7,7 @@ import { Callout, Panel } from "@sustenaut/ui";
 import { useMemo } from "react";
 import { Chart } from "./Chart";
 import { clientOf, restoring, type OneHealth, type Signal } from "./client";
+import { OneSla } from "./Sla";
 import { Evidence, Severe, Unsure, lasted, missing } from "./words";
 
 const MINUTE = 60_000;
@@ -168,6 +169,11 @@ export function OneService({ name, service, jobs, every, query: text, onQuery, o
                 ))}
               </div>
             </Panel>
+            {found.service && (
+              <Panel title="Its SLA">
+                <OneSla name={name} service={service} />
+              </Panel>
+            )}
             <Panel title="What happened">
               <Timeline of={happened(found, runs)} without={leftOut(found, of.runs)} />
             </Panel>

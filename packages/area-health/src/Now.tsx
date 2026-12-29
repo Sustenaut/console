@@ -1,4 +1,4 @@
-// /health: whether anything is wrong and whether that can be known, each service with a problem, and
+// /health's Now tab: whether anything is wrong and whether that can be known, each service with a problem, and
 // what ended in the last day.
 import type { AreaProps } from "@console/contract";
 import { Reading, useFresh } from "@console/contract/fresh";
@@ -6,12 +6,9 @@ import { day } from "@console/jobs";
 import { Callout } from "@sustenaut/ui";
 import { useMemo, type ReactNode } from "react";
 import { clientOf, pageOf, type Card, type Signal } from "./client";
-import { Severe, Unsure, all, lasted, missing } from "./words";
+import { Severe, Unsure, all, lasted, missing, row } from "./words";
 
 const MINUTE = 60_000; // what observability keeps an answer for
-
-const row =
-  "relative flex flex-col gap-1 rounded-panel border border-rule bg-surface px-5 py-4 hover:outline-2 hover:outline-accent";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

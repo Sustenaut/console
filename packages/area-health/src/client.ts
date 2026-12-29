@@ -82,13 +82,16 @@ export type Outage = {
   ended: string | null;
   /** How much of it lies in the days shown; none when nobody said that it ended, though it has. */
   seconds: number | null;
+  /** Whether the service was back in the time it is expected in. Its record begins after the
+   * failure did, so it can be too close to tell; none when no time is given. */
+  back: "met" | "missed" | "unknown" | null;
 };
 export type Sla = {
   name: string;
   repository: string;
   address: string;
   /** None for a service that has no site to ask. */
-  uptime: Promised | null;
+  uptime: (Promised & { recovery: number | null }) | null;
   senders: (Promised & { name: string })[];
   /** None when it was not probed lately, or never is. */
   answer: Answer | null;

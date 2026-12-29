@@ -128,11 +128,12 @@ const healed = (more: Partial<Run>): Run => ({
 
 const answer = (up: boolean) => ({ at: ago(3), up, detail: up ? "HTTP 200" : "HTTP 503, not 200" });
 const tight = { tier: "tight", seconds: 600 };
+const back = { ...tight, recovery: 1200 };
 const sla = (name: string, more: Partial<Sla> = {}): Sla => ({
   name,
   repository: at(name),
   address: `https://${name}.example.org/`,
-  uptime: tight,
+  uptime: back,
   senders: [],
   answer: answer(true),
   outages: [],
@@ -142,6 +143,7 @@ const outage = (began: number, minutes?: number): Outage => ({
   started: ago(began),
   ended: minutes === undefined ? null : ago(began - minutes),
   seconds: (minutes ?? began) * 60,
+  back: (minutes ?? began) > 20 ? "missed" : minutes !== undefined && minutes <= 10 ? "met" : "unknown",
 });
 const slas = (): Slas => ({
   at: ago(0),
@@ -421,11 +423,22 @@ Given("the SLAs are refused with {string}", (world: World, refused: string) => {
 Given("notifier had {int} outages", (world: World, n: number) => {
   world.slas.services[2].outages = Array.from({ length: n }, (_, i) => outage(60 * (i + 1), 10));
 });
+Given("notifier's outages were {string} minutes long", (world: World, minutes: string) => {
+  world.slas.services[2].outages = minutes
+    .split(", ")
+    .map((m, i) => (m === "so far" ? outage(15) : outage(600 * (i + 1), Number(m))));
+});
+Given("nobody has said how soon notifier is expected back", (world: World) => {
+  const its = world.slas.services[2];
+  its.uptime!.recovery = null;
+  for (const o of its.outages!) o.back = null;
+});
 Given("notifier answers the probe though its outage lasts", (world: World) => {
   world.slas.services[2].answer = answer(true);
 });
 Given("nobody said that the last {int} outages of auth ended", (world: World, n: number) => {
-  for (const its of world.slas.services[0].outages!.slice(-n)) Object.assign(its, { ended: null, seconds: null });
+  for (const its of world.slas.services[0].outages!.slice(-n))
+    Object.assign(its, { ended: null, seconds: null, back: "unknown" });
 });
 Then("the SLAs are", async (_: World, table: DataTable) => {
   const rows = () => screen.getByRole("list", { name: "Services with an SLA" }).children;
@@ -441,7 +454,9 @@ Then("the SLAs are", async (_: World, table: DataTable) => {
   expect(said).toEqual(table.raw().map((cells) => cells.filter((cell) => cell)));
 });
 Then("its outages are {string}", async (_: World, said: string) => {
-  const its = (await list("Outages")).getAllByRole("listitem").map((it) => it.lastElementChild!.textContent);
+  const its = (await list("Outages"))
+    .getAllByRole("listitem")
+    .map((it) => [...it.lastElementChild!.children].map((part) => part.textContent).join(" "));
   expect(its).toEqual(names(said));
 });
 

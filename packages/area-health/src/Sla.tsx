@@ -1,12 +1,12 @@
 // What was promised of each service and what was recorded: the SLAs tab of /health, and one
-// service's own part of its page. An SLA here says how soon a failure is noticed, and no more: the
-// page never sets the outages against a promise that nobody made.
+// service's own part of its page. An SLA here says how soon a service is expected back, and how soon
+// its failure is noticed. It is no uptime over a month.
 import type { AreaProps, Service } from "@console/contract";
 import { Reading, RefusedCallout, useFresh, type Fresh } from "@console/contract/fresh";
 import { day } from "@console/jobs";
-import { Callout, OutLink, Tag } from "@sustenaut/ui";
+import { Callout, OutLink, Tag, type Tone } from "@sustenaut/ui";
 import { useMemo } from "react";
-import { clientOf, pageOf, type Answer, type Outage, type Promised, type Sla, type Slas } from "./client";
+import { clientOf, pageOf, type Answer, type Outage, type Sla, type Slas } from "./client";
 import { all, long, row } from "./words";
 
 const MINUTE = 60_000; // what observability keeps an answer for
@@ -39,6 +39,26 @@ function Answered({ of }: { of: Answer }) {
   );
 }
 
+/** How soon it is expected back; nothing when nobody has said. */
+const expected = ({ uptime }: Sla) => (uptime?.recovery ? `Expected back within ${long(uptime.recovery)}.` : "");
+
+const BACK: Record<NonNullable<Outage["back"]>, [string, Tone]> = {
+  met: ["Back in time", "success"],
+  missed: ["Took longer", "danger"],
+  unknown: ["Can't be told", "neutral"],
+};
+/** What came of it; nothing of one that lasts and still has time. */
+const cameOf = ({ back, ended, seconds }: Outage) =>
+  back && (back !== "unknown" || ended || seconds === null) ? back : undefined;
+/** How many outages were back in time, in one line. */
+function held(outages: Outage[]): string {
+  const said = (["met", "missed", "unknown"] as const)
+    .map((back) => [outages.filter((o) => cameOf(o) === back).length, BACK[back][0].toLowerCase()] as const)
+    .filter(([n]) => n)
+    .map(([n, words]) => `${n} ${words}`);
+  return said.length ? ` Against the time: ${said.join(", ")}.` : "";
+}
+
 /** How soon each failure of it is noticed, a sentence each. */
 function promises({ uptime, senders }: Sla): string[] {
   const out: string[] = [];
@@ -53,9 +73,7 @@ function promises({ uptime, senders }: Sla): string[] {
     );
   return out;
 }
-const tiers = ({ uptime, senders }: Sla) => [
-  ...new Set([uptime, ...senders].filter((p): p is Promised => !!p).map((p) => p.tier)),
-];
+const tiers = ({ uptime, senders }: Sla) => [...new Set([uptime, ...senders].flatMap((p) => p?.tier ?? []))];
 
 /** Its outages in one line. */
 function recorded(outages: Outage[], days: number): string {
@@ -87,7 +105,8 @@ function Row({ of, days }: { of: Sla; days: number }) {
         </a>
         <Answers of={of} />
       </span>
-      {of.outages && <span>{recorded(of.outages, days)}</span>}
+      {expected(of) && <strong>{expected(of)}</strong>}
+      {of.outages && <span>{recorded(of.outages, days) + held(of.outages)}</span>}
       <span className="text-sm text-muted">{promises(of).join(" ")}</span>
     </li>
   );
@@ -100,8 +119,10 @@ export function SlaList({ service }: AreaProps) {
       {({ services, others, days, unanswered }) => (
         <>
           <p className="m-0 max-w-prose">
-            An SLA says how soon a failure is noticed, not how much uptime is promised. An outage is recorded once
-            several places outside could not reach the site, so it begins a little after the failure did.
+            An SLA says how soon a service is expected back after its site stops answering. An outage is recorded only
+            once several places outside could not reach the site. So it can have begun earlier, by up to the time in
+            which it is noticed, and a short one may leave no record. When that could decide whether a service was back
+            in time, it can't be told.
           </p>
           {unanswered.length > 0 && <Unknown />}
           {!services.length && <p className="m-0">No service has an SLA here.</p>}
@@ -146,19 +167,27 @@ export function OneSla({ name, service }: { name: string; service: Service }) {
       <span>
         <Answers of={of} />
       </span>
+      {expected(of) && (
+        <p className="m-0">
+          <strong>{expected(of)}</strong>
+        </p>
+      )}
       {promises(of).map((said) => (
         <p key={said} className="m-0">
           {said}
         </p>
       ))}
       <p className="m-0 text-sm text-muted">{`Tier: ${tiers(of).join(", ")}`}</p>
-      {of.outages && <p className="m-0">{recorded(of.outages, it.days)}</p>}
+      {of.outages && <p className="m-0">{recorded(of.outages, it.days) + held(of.outages)}</p>}
       {!!of.outages?.length && (
         <ol aria-label="Outages" className="m-0 flex list-none flex-col gap-2 p-0">
           {of.outages.slice(0, LATEST).map((o) => (
             <li key={o.started} className="grid gap-x-4 sm:grid-cols-[11rem_1fr]">
               <span className="text-sm text-muted">{day(o.started)}</span>
-              <span>{how(o)}</span>
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>{how(o)}</span>
+                {cameOf(o) && <Tag tone={BACK[cameOf(o)!][1]}>{BACK[cameOf(o)!][0]}</Tag>}
+              </span>
             </li>
           ))}
         </ol>

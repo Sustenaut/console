@@ -247,12 +247,12 @@ Feature: Health, inside the console
     Scenario: Each service, those that are down first
       When they open "/health?tab=slas"
       Then the SLAs are
-        | notifier | Down since     | 1 outage recorded in 30 days, of 30 min. When its site doesn't answer, that is noticed within 10 min. When app or e2e goes silent, that is noticed within 5 min. Nobody watches whether batch goes silent. |
-        | auth     | Answered       | 2 outages recorded in 30 days, 1 h 12 min together, the longest 40 min. When its site doesn't answer, that is noticed within 10 min. |
-        | data     | Did not answer | 1 outage recorded in 30 days, of 5 min. When its site doesn't answer, that is noticed within 10 min. |
-        | storage  | No outage now | No outage recorded in 30 days. When its site doesn't answer, that is noticed within 10 min. |
+        | notifier | Down since     | Expected back within 20 min. 1 outage recorded in 30 days, of 30 min. Against the time: 1 took longer. When its site doesn't answer, that is noticed within 10 min. When app or e2e goes silent, that is noticed within 5 min. Nobody watches whether batch goes silent. |
+        | auth     | Answered       | Expected back within 20 min. 2 outages recorded in 30 days, 1 h 12 min together, the longest 40 min. Against the time: 2 took longer. When its site doesn't answer, that is noticed within 10 min. |
+        | data     | Did not answer | Expected back within 20 min. 1 outage recorded in 30 days, of 5 min. Against the time: 1 back in time. When its site doesn't answer, that is noticed within 10 min. |
+        | storage  | No outage now | Expected back within 20 min. No outage recorded in 30 days. When its site doesn't answer, that is noticed within 10 min. |
         | worker   |                | When queue goes silent, that is noticed within 10 min. |
-      And the page says "not how much uptime is promised"
+      And the page says "how soon a service is expected back"
       And the link "review" goes to "https://review.example.org/" in a new tab
 
     Scenario: The tab is one of two, and each has its address
@@ -276,7 +276,7 @@ Feature: Health, inside the console
 
     Scenario: One service has its own on its page
       When they open "/health/auth"
-      Then its outages are "40 min, 32 min"
+      Then its outages are "40 min Took longer, 32 min Took longer"
       And the page says "Tier: tight"
 
     Scenario: An outage that lasts is counted so far, and only the newest are listed
@@ -300,8 +300,22 @@ Feature: Health, inside the console
 
       Examples:
         | n | said                                                                                    | each                             |
-        | 1 | 2 outages recorded in 30 days, one of 40 min. How long 1 of them lasted was not recorded. | 40 min, its end was not recorded |
-        | 2 | 2 outages recorded in 30 days. How long they lasted was not recorded.                     | its end was not recorded, its end was not recorded |
+        | 1 | 2 outages recorded in 30 days, one of 40 min. How long 1 of them lasted was not recorded. | 40 min Took longer, its end was not recorded Can't be told |
+        | 2 | 2 outages recorded in 30 days. How long they lasted was not recorded.                     | its end was not recorded Can't be told, its end was not recorded Can't be told |
+
+    Scenario: Each outage is held against the time, and one that lasts only once it is past it
+      Given notifier's outages were "so far, 10, 12, 20, 21" minutes long
+      When they open "/health/notifier"
+      Then the page says "Expected back within 20 min."
+      And the page says "Against the time: 1 back in time, 1 took longer, 2 can't be told."
+      And its outages are "15 min so far, 10 min Back in time, 12 min Can't be told, 20 min Can't be told, 21 min Took longer"
+
+    Scenario: No time is made up where nobody has said one
+      Given nobody has said how soon notifier is expected back
+      When they open "/health/notifier"
+      Then the page says "1 outage recorded in 30 days"
+      And the page does not say "Expected back"
+      And the page does not say "Against the time"
 
     Scenario: What is no service has no SLA to show
       Given a problem of "Sustenaut/pub-docs", which is no service

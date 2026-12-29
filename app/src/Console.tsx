@@ -1,5 +1,6 @@
 // The container: who is signed in, the frame, and the page the address names.
 import { jobs } from "@console/area-jobs";
+import { services as engineServices } from "@console/area-services";
 import { offered, type Area, type Me, type Service } from "@console/contract";
 import { AccountMenu, ActionSearch, BarPanel, ConsoleFrame, DarkModeSwitch, LineIcon } from "@sustenaut/ui";
 import { useEffect, useRef, useState } from "react";
@@ -165,6 +166,7 @@ function Signed({ areas: all, me, pace }: { areas: Area[]; me: Me; pace?: Pace }
             onName={(name) => setNamed({ path, name })}
             service={serviceFor(area)}
             jobs={serviceFor(jobs)}
+            services={serviceFor(engineServices)}
             every={pace?.(true) ?? 3000}
           />
         </AppPage>

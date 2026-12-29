@@ -60,6 +60,10 @@ those in a line, and "Nothing is wrong" only when there is none. What brings a s
 engine's own jobs, offered on the service's page to those whose role starts them. That page also says
 whether Slack was told, as far as the notifier keeps it, and never that somebody read it.
 
+**A backup is good only once it was restored.** A service's page under Health says when the engine last
+restored the newest backup of its database beside it and checked it, how far that copy reached, and
+offers to try it now. "Never tried from here" is said only when the engine answered so.
+
 **An SLA here says how soon a failure is noticed.** `/health?tab=slas` shows that beside each
 service's recorded outages of the last 30 days, and never one as a share of the other: nobody has
 promised an uptime. Outages that are not known are said to be so, never to be none.

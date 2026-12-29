@@ -314,3 +314,92 @@ Feature: Health, inside the console
       When they open "/health/notifier"
       Then the page says "Try again in a moment."
       And the page says "It does not answer"
+
+  Rule: Its data: whether the backup can be restored
+
+    Scenario Outline: What is said of a backup that <state>
+      Given notifier's backup "<state>"
+      When they open "/health/notifier"
+      Then the page says "Its data"
+      And the page says "<said>"
+      And the page says "<also>"
+      And the page says "<often>"
+
+      Examples:
+        | state                                  | said                              | also                              | often                                      |
+        | passed                                 | The backup was restored and checked on | in 3 min, with everything until | It is tried by itself every 30 days. |
+        | passed, with nothing written after it  | The backup was restored and checked on | nothing was written after that  | It is tried by itself every 30 days. |
+        | failed after one that passed           | The last try failed on            | a segment is missing              | The last time it passed, it was restored   |
+        | failed the first time                  | The last try failed on            | None has passed yet.              | The next try is due.                       |
+        | could not start                        | The last try could not run on     | that unit is frozen               | The last time it passed, it was restored   |
+        | is being tried                         | It is being tried since           | with everything until             | It is tried by itself every 30 days.       |
+        | was never tried                        | Never tried from here.            | It is tried by itself every day.  | The next try is due.                       |
+        | is not declared                        | Never tried from here.            | This service's backup isn't tried by itself. | Its SLA                         |
+
+    Scenario: What the engine doesn't know of a try is left out
+      Given notifier's backup "passed, and little is known of it"
+      When they open "/health/notifier"
+      Then the page says "The backup was restored and checked on"
+      And the page does not say "with everything until"
+      And the page does not say "nothing was written"
+
+    Scenario: It is tried now, from its own form
+      Given notifier's backup "failed after one that passed"
+      When they open "/health/notifier"
+      And they press "Try the backup now"
+      Then the address is "/health/notifier?job=backup.drill"
+      And the form asks "Units" with "app"
+      And the page says "See the last try"
+
+    Scenario: A try that ends is read at once
+      Given notifier's backup "is being tried"
+      And the run that tries notifier's backup
+      When they open "/health/notifier"
+      Then the page says "It is being tried since"
+      When the try of notifier's backup fails
+      Then the page says "The last try failed on"
+      And the page does not say "It is being tried since"
+
+    Scenario: Two units with a database, each by its name
+      Given two units of notifier have a database
+      When they open "/health/notifier"
+      Then the page says "worker"
+      And the page says "Never tried from here."
+      And the page says "See the last try of app"
+
+    Scenario Outline: Never called untried when that is not known: <status>
+      Given the engine refuses what it knows of notifier with <status>
+      When they open "/health/notifier"
+      Then the page says "<said>"
+      And the page does not say "Never tried"
+
+      Examples:
+        | status | said                                                                               |
+        | 403    | You can't see this service's backups with your role.                               |
+        | 503    | The engine doesn't answer, so when the backup was last tried isn't known.          |
+
+    Scenario Outline: No card for a service <which>
+      Given <given>
+      When they open "/health/notifier"
+      Then the page says "Its SLA"
+      And the page does not say "by itself"
+      And the page does not say "backup was last tried"
+
+      Examples:
+        | which                       | given                                                      |
+        | without a database          | the engine can check and heal notifier                     |
+        | that the engine never saw   | the engine refuses what it knows of notifier with 404      |
+
+    Scenario Outline: What was said last stands when the engine answers <status>
+      Given notifier's backup "is being tried"
+      And the run that tries notifier's backup
+      When they open "/health/notifier"
+      Then the page says "It is being tried since"
+      When the engine answers <status> of notifier as the try ends
+      Then the page says "<said>"
+      And the page says "It is being tried since"
+
+      Examples:
+        | status | said                                                              |
+        | 503    | The engine doesn't answer now. This is what the engine said last. |
+        | 403    | Your role doesn't show this now. This is what the engine said last. |

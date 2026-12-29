@@ -7,6 +7,7 @@ import { Callout, Panel } from "@sustenaut/ui";
 import { useMemo } from "react";
 import { Chart } from "./Chart";
 import { clientOf, restoring, type OneHealth, type Signal } from "./client";
+import { Data } from "./Data";
 import { OneSla } from "./Sla";
 import { Evidence, Severe, Told, Unsure, lasted, missing, told } from "./words";
 
@@ -120,7 +121,16 @@ function Timeline({ of, without }: { of: Happened[]; without: string[] }) {
   );
 }
 
-export function OneService({ name, service, jobs, every, query: text, onQuery, onGo }: AreaProps & { name: string }) {
+export function OneService({
+  name,
+  service,
+  services,
+  jobs,
+  every,
+  query: text,
+  onQuery,
+  onGo,
+}: AreaProps & { name: string }) {
   const client = useMemo(() => clientOf(service), [service]);
   const [query, update] = changing(text, onQuery);
   const one = useFresh(
@@ -188,6 +198,17 @@ export function OneService({ name, service, jobs, every, query: text, onQuery, o
                 ))}
               </div>
             </Panel>
+            {repository && (
+              <Data
+                repository={repository}
+                services={services}
+                of={of}
+                every={every}
+                chosen={query.get("job") ?? ""}
+                onChoose={choose}
+                onGo={onGo}
+              />
+            )}
             {found.service && (
               <Panel title="Its SLA">
                 <OneSla name={name} service={service} />

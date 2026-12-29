@@ -47,13 +47,20 @@ const BACK: Record<NonNullable<Outage["back"]>, [string, Tone]> = {
   missed: ["Took longer", "danger"],
   unknown: ["Can't be told", "neutral"],
 };
-/** What came of it; nothing of one that lasts and still has time. */
-const cameOf = ({ back, ended, seconds }: Outage) =>
-  back && (back !== "unknown" || ended || seconds === null) ? back : undefined;
+/** What came of it; nothing of one that lasts and still has time. When the site answers though
+ * its outage lasts, the word that it ended may be lost, and nobody knows when it did. */
+function cameOf({ back, ended, seconds }: Outage, answers: boolean) {
+  const lasts = !ended && seconds !== null;
+  if (!back || (lasts && back === "unknown")) return undefined;
+  return lasts && answers ? "unknown" : back;
+}
+const CameOf = ({ it }: { it: ReturnType<typeof cameOf> }) => it && <Tag tone={BACK[it][1]}>{BACK[it][0]}</Tag>;
 /** How many outages were back in time, in one line. */
-function held(outages: Outage[]): string {
+function held({ outages, answer }: Sla): string {
   const said = (["met", "missed", "unknown"] as const)
-    .map((back) => [outages.filter((o) => cameOf(o) === back).length, BACK[back][0].toLowerCase()] as const)
+    .map(
+      (back) => [outages!.filter((o) => cameOf(o, !!answer?.up) === back).length, BACK[back][0].toLowerCase()] as const,
+    )
     .filter(([n]) => n)
     .map(([n, words]) => `${n} ${words}`);
   return said.length ? ` Against the time: ${said.join(", ")}.` : "";
@@ -106,7 +113,7 @@ function Row({ of, days }: { of: Sla; days: number }) {
         <Answers of={of} />
       </span>
       {expected(of) && <strong>{expected(of)}</strong>}
-      {of.outages && <span>{recorded(of.outages, days) + held(of.outages)}</span>}
+      {of.outages && <span>{recorded(of.outages, days) + held(of)}</span>}
       <span className="text-sm text-muted">{promises(of).join(" ")}</span>
     </li>
   );
@@ -178,7 +185,7 @@ export function OneSla({ name, service }: { name: string; service: Service }) {
         </p>
       ))}
       <p className="m-0 text-sm text-muted">{`Tier: ${tiers(of).join(", ")}`}</p>
-      {of.outages && <p className="m-0">{recorded(of.outages, it.days) + held(of.outages)}</p>}
+      {of.outages && <p className="m-0">{recorded(of.outages, it.days) + held(of)}</p>}
       {!!of.outages?.length && (
         <ol aria-label="Outages" className="m-0 flex list-none flex-col gap-2 p-0">
           {of.outages.slice(0, LATEST).map((o) => (
@@ -186,7 +193,7 @@ export function OneSla({ name, service }: { name: string; service: Service }) {
               <span className="text-sm text-muted">{day(o.started)}</span>
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span>{how(o)}</span>
-                {cameOf(o) && <Tag tone={BACK[cameOf(o)!][1]}>{BACK[cameOf(o)!][0]}</Tag>}
+                <CameOf it={cameOf(o, !!of.answer?.up)} />
               </span>
             </li>
           ))}

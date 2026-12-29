@@ -290,6 +290,8 @@ Feature: Health, inside the console
       When they open "/health/notifier"
       Then the page says "Down since"
       And the page says "Answered"
+      And its outages are "30 min so far Can't be told"
+      And the page says "Against the time: 1 can't be told."
 
     Scenario Outline: An outage whose end nobody recorded is counted, with no length and not as lasting
       Given nobody said that the last <n> outages of auth ended

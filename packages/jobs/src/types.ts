@@ -22,7 +22,22 @@ export type Ask = Asked &
     | { kind: "text"; max: number; optional?: boolean }
   );
 
-export type Question = { title: string; lines: string[]; note: string; confirm: string };
+/** What goes at one time, the biggest change first. */
+export type Tier = {
+  name: string;
+  size: "breaking" | "new" | "fix";
+  /** The newest released, "" before the first. */
+  version: string;
+  changes: { category: string; change: string }[];
+}[];
+export type Question = {
+  title: string;
+  lines: string[];
+  note: string;
+  confirm: string;
+  /** What would go, one tier after the other. */
+  tiers?: Tier[];
+};
 export type Job = {
   id: string;
   title: string;
@@ -79,7 +94,8 @@ export type Run = {
   title: string;
   state: State;
   step: string;
-  steps: { name: string; state: State; at?: string; said?: string }[];
+  /** Steps with a `tier` go one tier after the other, those of a tier together. */
+  steps: { name: string; state: State; at?: string; said?: string; tier?: number }[];
   by: string;
   reason: string;
   since: string;

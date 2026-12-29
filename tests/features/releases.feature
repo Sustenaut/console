@@ -135,6 +135,41 @@ Feature: Releases, inside the console
       When the wave ends, and tool is released
       Then the package "tool" says "Nothing waits"
 
+    Scenario: Everything that is due goes in one wave, tier after tier
+      Given everything that is due goes in one wave
+      When they open "/releases"
+      Then the waves to come are "Next wave, tier 1: base and tool; Next wave, tier 2: shop"
+      And the package "tool" says "2 changes wait. Goes in the next wave, in tier 1."
+      And the package "shop" says "1 change waits. Goes in the next wave, in tier 2, after base and tool."
+
+    Scenario: Start shows every package, tier by tier, and leads on to GitHub
+      Given everything that is due goes in one wave
+      When they open "/releases"
+      And they press "Start the release wave"
+      And they press "See what goes"
+      Then the page says "Release 3 packages, signed with your key?"
+      And what goes is "Tier 1: tool Breaking now 1.0.0, base Fixes now 1.0.0; Tier 2: shop New features Not released yet"
+      And of tool the changes are in sight: "removed: The old hi, fixed: One bug less"
+      And they are not taken anywhere
+      When they confirm with "Continue to GitHub"
+      Then the engine was asked 'POST /console/jobs/wave.start/start {"values":{},"seen":"ab12"}'
+      And they are taken to "https://github.com/login/oauth/authorize?client_id=a&state=s1"
+      And the address is "/releases?job=wave.start"
+
+    Scenario: A start that leads nowhere else shows the wave
+      Given everything that is due goes in one wave, with no approval here
+      When they open "/releases?job=wave.start"
+      And they press "See what goes"
+      And they confirm with "Continue to GitHub"
+      Then the address is "/jobs/runs/wave:w9"
+      And the page says "Tier 2: needs tool"
+
+    Scenario: A package goes by itself all the same
+      Given everything that is due goes in one wave
+      And tool may be released alone
+      When they open "/releases/tool"
+      Then there is a button "Release tool by itself"
+
   Rule: One package
 
     Scenario: The changes that wait, and the runs about it

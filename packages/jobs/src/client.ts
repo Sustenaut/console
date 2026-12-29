@@ -23,8 +23,12 @@ export const clientOf = ({ get, post }: Service) => ({
   run: (id: string) => get<{ run: Run }>(`/runs/${named(id)}`).then(({ run }) => run),
   /** What a person is asked before a job that `asks_first`; its start sends back what they had `seen`. */
   question: (job: string, values: Values) => post<{ question: Question; seen: string }>(`/${job}/question`, { values }),
+  /** The run, and whether the start leads on to GitHub, where the person says yes themselves. */
   start: (job: string, values: Values, seen?: string) =>
-    post<{ run: Run }>(`/${job}/start`, { values, seen }).then(({ run }) => run),
+    post<{ run: Run; go?: string }>(`/${job}/start`, { values, seen }).then(({ run, go }) => {
+      if (go) goTo(go);
+      return { run, left: !!go };
+    }),
   /** One of what the run says it `can` be asked now, with what that says to `send`. An answer may
    *  `go` on at GitHub, where the person says yes themselves. */
   ask: (run: Run, what: string, send = {}) =>

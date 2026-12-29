@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ComponentProps } from "react";
 import type { Client } from "./client";
 import { Going } from "./Going";
 import { followed } from "./starting";
+import { Tiers } from "./Tiers";
 import type { Ask, Job, Option, Question, Run, Runs, Values } from "./types";
 import { day, fitting, given, settled } from "./words";
 
@@ -186,8 +187,9 @@ export function StartJob({
       seen(run, all);
     };
     try {
-      const first = await client.start(job.id, values, shown);
+      const { run: first, left } = await client.start(job.id, values, shown);
       tell(first);
+      if (left) return; // the browser is on its way to GitHub, which leads back to the run
       const last = await followed(first, client, { signal, every, seen: tell, watched: () => here.current });
       if (!here.current) return;
       if (signal.aborted && last.state === "stopped")
@@ -272,6 +274,7 @@ export function StartJob({
             <li key={line}>{line}</li>
           ))}
         </ul>
+        {asked?.question.tiers && <Tiers of={asked.question.tiers} />}
         <p className="m-0 text-sm text-muted">{asked?.question.note}</p>
       </ConfirmDialog>
     </>

@@ -4,9 +4,20 @@ import { Reading, useFresh } from "@console/contract/fresh";
 import { OneRun, StartHere, going, runAt, useJobs } from "@console/jobs";
 import { Callout, Field, FilterBar, Panel, inputClass } from "@sustenaut/ui";
 import { useMemo } from "react";
-import { besideCurrent, clientOf, count, goes, listed, moves, pageOf, type Package, type Packages } from "./client";
+import {
+  besideCurrent,
+  clientOf,
+  count,
+  goes,
+  listed,
+  moves,
+  pageOf,
+  whole,
+  type Package,
+  type Packages,
+} from "./client";
 
-function Row({ of: p, problem }: { of: Package; problem: string }) {
+function Row({ of: p, found }: { of: Package; found: Packages }) {
   return (
     <li className="relative flex flex-col gap-1 rounded-panel border border-rule bg-surface px-5 py-4 hover:outline-2 hover:outline-accent">
       <span className="flex flex-wrap items-baseline gap-x-3">
@@ -18,7 +29,7 @@ function Row({ of: p, problem }: { of: Package; problem: string }) {
       </span>
       {p.waits.length ? (
         <span className="text-sm">
-          <strong>{count(p.waits.length)}</strong>. {goes(p, problem)}.
+          <strong>{count(p.waits.length)}</strong>. {goes(p, found)}.
         </span>
       ) : (
         <span className="text-sm text-muted">Nothing waits</span>
@@ -34,8 +45,8 @@ function Row({ of: p, problem }: { of: Package; problem: string }) {
   );
 }
 
-/** The packages of each wave to come. */
-function Waves({ packages }: { packages: Package[] }) {
+/** The packages of each wave to come, or of each tier of the next one. */
+function Waves({ packages, tiers }: { packages: Package[]; tiers: boolean }) {
   const waves = new Map<number, string[]>();
   for (const { name, wave } of packages) if (wave !== null) waves.set(wave, [...(waves.get(wave) ?? []), name]);
   return (
@@ -44,7 +55,8 @@ function Waves({ packages }: { packages: Package[] }) {
         .sort(([a], [b]) => a - b)
         .map(([n, names]) => (
           <li key={n}>
-            <strong>{["Current wave", "Next wave"][n] ?? `Wave ${n}`}</strong>: {listed(names)}
+            <strong>{tiers && n ? `Next wave, tier ${n}` : (["Current wave", "Next wave"][n] ?? `Wave ${n}`)}</strong>:{" "}
+            {listed(names)}
           </li>
         ))}
     </ol>
@@ -61,7 +73,7 @@ function Next({ found, children }: { found: Packages; children: React.ReactNode 
         )}
         {waiting.some((p) => p.wave !== null) && (
           <>
-            <Waves packages={waiting} />
+            <Waves packages={waiting} tiers={whole(found)} />
             <p className="m-0 text-sm text-muted">
               This is a forecast. A wave looks again when it starts, and leaves out a package that is not ready, or
               whose release failed twice in the last day.
@@ -137,7 +149,7 @@ export function PackageList({ service, jobs, every, query: text, onQuery, onGo }
             ) : (
               <ul aria-label="Packages" className="m-0 flex list-none flex-col gap-3 p-0">
                 {shown.map((p) => (
-                  <Row key={p.name} of={p} problem={found.problem} />
+                  <Row key={p.name} of={p} found={found} />
                 ))}
               </ul>
             )}

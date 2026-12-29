@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { Client } from "./client";
 import { PlanOf } from "./PlanOf";
 import type { Can, Run } from "./types";
-import { about, clock, heldByGitHub, local, onGitHub } from "./words";
+import { about, clock, heldByGitHub, local, onGitHub, stepSaid } from "./words";
 
 /** What ends or turns down something is the second button, never the first. */
 const SECOND = new Set(["cancel", "decline", "stop", "withdraw"]);
@@ -40,6 +40,7 @@ export function OneRun({
     }
   };
   const waits = run.state === "waiting";
+  const tiers = new Set(run.steps.map((s) => s.tier)).size;
   const typed = run.can.filter((c) => c.question?.type);
   return (
     <>
@@ -54,8 +55,7 @@ export function OneRun({
           step: local(run.step),
           why: local(run.why),
           // Before it is approved, the plan says what the steps would.
-          steps:
-            waits && run.plan ? [] : run.steps.map((s) => ({ ...s, at: clock(s.at), said: s.said && local(s.said) })),
+          steps: waits && run.plan ? [] : run.steps.map((s) => ({ ...s, at: clock(s.at), said: stepSaid(s, tiers) })),
           detail: about(run),
           // The plan stands between what the run is and the buttons that decide on it.
           action: (

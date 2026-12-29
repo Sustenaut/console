@@ -45,7 +45,7 @@ export function OnePackage({ name, service, jobs, every, query: text, onQuery, o
               <div className="flex flex-col gap-4">
                 {p.waits.length > 0 && (
                   <>
-                    <p className="m-0">{goes(p, found.problem)}.</p>
+                    <p className="m-0">{goes(p, found)}.</p>
                     <Changes label="Changes that wait" of={p.waits} />
                   </>
                 )}
@@ -72,7 +72,7 @@ export function OnePackage({ name, service, jobs, every, query: text, onQuery, o
                   offers={p.jobs.map((job) => ({
                     ...job,
                     // The wave, of this package by itself.
-                    title: found.jobs.includes(job.id) ? `Release ${p.name} by itself` : undefined,
+                    title: "package" in job.values ? `Release ${p.name} by itself` : undefined,
                   }))}
                   of={of}
                   every={every}

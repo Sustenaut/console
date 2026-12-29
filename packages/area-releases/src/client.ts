@@ -27,6 +27,11 @@ export type Package = {
 /** `jobs` are the ids of those that release more than one package. */
 export type Packages = { packages: Package[]; jobs: string[]; problem: string };
 
+/** The job that releases everything that is due on one approval. With it a wave is all of that, and
+ *  what the engine numbers are the tiers it goes in. */
+const WHOLE = "wave.start";
+export const whole = ({ jobs }: Pick<Packages, "jobs">) => jobs.includes(WHOLE);
+
 export const pageOf = (name: string) => `/releases/${encodeURIComponent(name)}`;
 
 /** How the person's last approval of a wave in the console went (the engine's consents.py). */
@@ -103,9 +108,11 @@ export const listed = (names: string[]) => several.format(names);
 export const count = (n: number) => `${n} change${n === 1 ? "" : "s"} wait${n === 1 ? "s" : ""}`;
 
 /** When a package with something to release goes, in words. */
-export function goes({ by_hand, wave, after }: Package, problem: string): string {
+export function goes({ by_hand, wave, after }: Package, { problem, jobs }: Pick<Packages, "problem" | "jobs">): string {
   if (by_hand) return "Released by hand";
   if (wave === 0) return "Goes in the current wave";
+  if (wave && whole({ jobs }))
+    return `Goes in the next wave, in tier ${wave}${after.length ? `, after ${listed(after)}` : ""}`;
   if (wave === 1) return "Goes in the next wave";
   if (wave) return `Goes in wave ${wave}${after.length ? `, after ${listed(after)}` : ""}`;
   if (problem) return "Nobody can say which wave yet";

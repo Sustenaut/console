@@ -19,7 +19,7 @@ console what needs a person, the console says where to look and never that all i
 | `packages/jobs/` | A service's jobs and their runs, as every area draws them: starting one, its plan, its steps and what may be done with it. An area is a filter over these. |
 | `packages/area-*/` | One package for each area: its name, what can be done there, which roles may, and where; and, once it has moved in, its pages (`area-access/src/app.tsx`). An area imports the contract, `packages/jobs`, `@sustenaut/ui` and React, and never another area or the app; `tests/features/areas.feature` fails when one does. |
 | `app/` | The container in the browser: who is signed in, the frame ([`@sustenaut/ui`](https://github.com/Sustenaut/ui)'s `ConsoleFrame`), the addresses and the pages. Dark mode follows the device until the person presses the switch beside the bell; their browser keeps that (`src/theme.ts`). |
-| `server/` | `node:http`, no framework, nothing kept: the built page, `GET /api/me` (who the sign-in proxy signed in, and this instance's sites), `GET /api/operations` (what runs), `/api/<area>/…` (what an area's own pages ask of its service) and `/healthz`. |
+| `server/` | `node:http`, no framework, nothing kept but the tokens it traded: the built page, `GET /api/me` (who the sign-in proxy signed in, and this instance's sites), `GET /api/operations` (what runs), `/api/<area>/…` (what an area's own pages ask of its service) and `/healthz`. |
 | `k8s/` | The console behind its own oauth2-proxy. |
 | `tests/` | The scenarios (Gherkin, quickpickle on vitest): the console in jsdom against the real server. |
 
@@ -38,7 +38,10 @@ that does not answer as it should is named on the page, and nothing is ever call
 
 **An area's own pages** ask their service through this server: `/api/access/…` goes on to
 `/console/access/…` at the site the area names as its `service`, with the person's token, and to no
-other path. A change must come from the console's own page (its `Origin`) and be JSON; the service
+other path. A service named in `CONSOLE_TRADED`, a JSON object of scopes, takes a token of its own:
+the server trades the person's at the sign-in service (`CONSOLE_SIGN_IN`, as `CONSOLE_CLIENT_ID`
+with `CONSOLE_CLIENT_SECRET`) for one that opens that service and nothing else, and uses it until ten
+seconds before it ends (`server/src/trade.ts`). A change must come from the console's own page (its `Origin`) and be JSON; the service
 decides whether the person may make it. The console gives the frame, the heading, the breadcrumbs and
 the address; the app draws the rest and knows nothing of its neighbours.
 
@@ -47,6 +50,11 @@ GitHub's address, which is the only one a press opens; GitHub asks them to autho
 console approvals" and sends them back to `/releases/approved`. That page takes GitHub's code out of
 the address, gives it to the engine once, and shows what GitHub then has on record. This server and
 the browser never hold a token of theirs. Approving on GitHub stays possible beside it.
+
+**Health never calls clear what it can't know.** Observability says whether anything is missing from
+its answer: a source that did not answer, rules that did not run or could not. `/health` says each of
+those in a line, and "Nothing is wrong" only when there is none. What brings a service back is the
+engine's own jobs, offered on the service's page to those whose role starts them.
 
 **No page waits for its service.** An area opens on its help and shows every tab at once; what they
 hold is read meanwhile (`useFresh`), with the last answer below until the new one comes and a line
@@ -82,5 +90,5 @@ the deploy walk makes it:
 
 - the address, in Sustenaut/shared-infra's `pubrules.json` (hosting sites);
 - the sign-in client `console` in the team realm (Sustenaut/auth's `realm/team.json`), whose secret
-  auth's walk generates;
+  auth's walk generates, for oauth2-proxy and for the tokens the server trades;
 - the cookie secret, and the network policy that lets only the proxy reach the console.

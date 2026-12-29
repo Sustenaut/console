@@ -8,7 +8,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import type { Config } from "./config";
-import { pass, routes } from "./pass";
+import { pass, refused, routes } from "./pass";
+import { SignedOut, trading } from "./trade";
 import { running } from "./work";
 
 const HEADERS = {
@@ -40,8 +41,11 @@ function person(req: IncomingMessage): Omit<Me, "sites"> | undefined {
   return { email, permissions: [...new Set(permissions)].sort() };
 }
 
-export function createHandler({ sites, services, publicDir }: Config, areas: Area[]) {
-  const passed = routes(areas, services);
+export function createHandler({ sites, services, traded, signIn, publicDir }: Config, areas: Area[]) {
+  const passed = routes(areas, { services, traded });
+  const trade = signIn && trading(signIn);
+  /** The token a service takes: the person's own, or one traded for it. */
+  const tokenFor = async (token: string, scope?: string) => (scope ? trade!(token, scope) : token);
   // Read once at start: a request can then only name a file that was there, never a path.
   const page = readFileSync(join(publicDir, "index.html"));
   const assets = new Map<string, { body: Buffer; etag: string }>(
@@ -68,12 +72,21 @@ export function createHandler({ sites, services, publicDir }: Config, areas: Are
 
     const path = (req.url ?? "/").split("?", 1)[0];
     const key = /^\/api\/([a-z-]+)/.exec(path)?.[1] ?? "";
-    const base = passed.get(key);
-    if (base) {
+    const to = passed.get(key);
+    if (to) {
       if (!token) return json(401, '{"problem":"not signed in"}\n');
-      pass(req, base, req.url!.slice(`/api/${key}`.length), token).then(
-        (a) => json(a.status, a.body),
-        () => res.destroy(), // the browser went away before it had said what it asks
+      tokenFor(token, to.scope).then(
+        (its) =>
+          pass(req, to.base, req.url!.slice(`/api/${key}`.length), its).then(
+            (a) => json(a.status, a.body),
+            () => res.destroy(), // the browser went away before it had said what it asks
+          ),
+        (e: Error) => {
+          if (e instanceof SignedOut) return json(401, '{"problem":"not signed in"}\n');
+          console.error(`console: no ${to.scope} token (${e.message})`);
+          const { status, body } = refused(502, "The sign-in service did not answer as it should.");
+          json(status, body);
+        },
       );
       return;
     }

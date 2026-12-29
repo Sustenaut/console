@@ -1,6 +1,6 @@
 Feature: The console's server
-  It serves the built page and says who the sign-in proxy signed in. It keeps nothing and holds
-  no secret.
+  It serves the built page and says who the sign-in proxy signed in. It keeps nothing
+  but the tokens it traded, and holds one secret: its client's at the sign-in service.
 
   Scenario: Who is signed in comes from the proxy's headers
     When a request for "/api/me" comes with
@@ -141,3 +141,63 @@ Feature: The console's server
     Given a service that answers the signed-in person
     When a browser starts a change and goes away
     Then the server still answers
+
+  Rule: A service can have a token of its own, which opens nothing else
+
+    Background:
+      Given observability takes a token for "for-observability" alone, as the settings say
+
+    Scenario: The person's token is traded for the one it takes
+      When the console's page asks for health
+      Then the answers are "200"
+      And the sign-in service was asked to trade the person's token for the scope "for-observability", as the client "console"
+      And observability saw the traded token alone
+
+    Scenario Outline: A traded token is used until just before it ends
+      Given a traded token lasts <seconds> seconds
+      When the console's page asks for health, and then again
+      Then the answers are "200, 200"
+      And <times> trades were made
+
+      Examples:
+        | seconds | times |
+        | 300     | 1     |
+        | 10      | 2     |
+
+    Scenario: Those who ask at the same moment wait for one trade
+      When the console's page asks for health twice at once
+      Then the answers are "200, 200"
+      And 1 trades were made
+
+    Scenario Outline: No token, no question
+      Given the sign-in service answers a trade with <status> and '<body>'
+      When the console's page asks for health, and then again
+      Then the answers are "<given>, <given>"
+      And observability was asked nothing
+      And 2 trades were made
+
+      Examples:
+        | status | body                              | given |
+        | 400    | {"error": "invalid_request", "error_description": "Invalid token"} | 401 |
+        | 400    | {"error": "invalid_request", "error_description": "Parameter 'scope' not supported"} | 502 |
+        | 400    | {"error": "invalid_scope"}        | 502   |
+        | 200    | {"access_token": "t"}             | 502   |
+        | 500    | <p>out of order</p>               | 502   |
+
+    Scenario Outline: A server that can't trade tokens safely does not start
+      When the server starts with CONSOLE_TRADED set to '<traded>', signing in at "<sign in>" with the secret "<secret>"
+      Then it stops, saying "<why>"
+
+      Examples:
+        | traded               | sign in                | secret | why                                       |
+        | engine               | https://in.example.org | s      | CONSOLE_TRADED is not JSON                |
+        | ["engine"]           | https://in.example.org | s      | must be an object of scopes               |
+        | {"other": "for-it"}  | https://in.example.org | s      | other is not in CONSOLE_SITES             |
+        | {"engine": "a b"}    | https://in.example.org | s      | engine must be one scope's name           |
+        | {"engine": "for-it"} |                        | s      | CONSOLE_SIGN_IN must be an https address  |
+        | {"engine": "for-it"} | http://in.example.org  | s      | CONSOLE_SIGN_IN must be an https address  |
+        | {"engine": "for-it"} | https://in.example.org |        | needs CONSOLE_CLIENT_ID and CONSOLE_CLIENT_SECRET |
+
+    Scenario: The settings say which service has a token of its own
+      When the server starts with CONSOLE_TRADED set to '{"engine": "for-it"}', signing in at "https://in.example.org/realms/r/" with the secret "s"
+      Then it trades tokens at "https://in.example.org/realms/r" for "https://engine.example.org" with the scope "for-it"

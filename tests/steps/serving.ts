@@ -5,7 +5,9 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { areas } from "../../app/src/areas";
+import type { Config } from "../../server/src/config";
 import { createHandler } from "../../server/src/server";
+import type { SignIn } from "../../server/src/trade";
 
 export const SITES = {
   convergence: "https://engine.example.org",
@@ -29,17 +31,19 @@ export type Asked = {
   body?: string;
   sites?: Record<string, string>;
   services?: Record<string, string>;
+  traded?: Config["traded"];
+  signIn?: SignIn;
 };
 
 /** The real server, up for as long as `use` takes. */
 export async function serving<T>(
-  { sites = {}, services = {} }: Partial<Asked>,
+  { sites = {}, services = {}, traded = {}, signIn }: Partial<Asked>,
   use: (port: number) => Promise<T>,
 ): Promise<T> {
   const publicDir = mkdtempSync(join(tmpdir(), "console-"));
   mkdirSync(join(publicDir, "fonts"));
   for (const file of ["index.html", "app.js", "notes.txt", "fonts/a.woff2"]) writeFileSync(join(publicDir, file), file);
-  const server = createServer(createHandler({ port: 0, sites, services, publicDir }, areas));
+  const server = createServer(createHandler({ port: 0, sites, services, traded, signIn, publicDir }, areas));
   rmSync(publicDir, { recursive: true }); // read once, at start
   await new Promise<void>((up) => server.listen(0, "127.0.0.1", up));
   try {

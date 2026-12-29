@@ -1,0 +1,101 @@
+// What the Health pages ask observability: its /console/health (its page/health.py).
+import type { Service } from "@console/contract";
+import type { Job, Within } from "@console/jobs";
+
+export type Severity = "critical" | "warning" | "info";
+export type Signal = {
+  rule: string;
+  subject: string;
+  severity: Severity;
+  started: string;
+  /** With the rule and the subject, what names it. */
+  key: string;
+  ended: string | null;
+  /** What is wrong, in a few words; it may say "it" of what it is `about`. */
+  title: string;
+  /** What its rule finds. */
+  summary: string;
+  /** What brings it back, in words. */
+  restore: string;
+  /** The service it is about, or what else its subject names. */
+  about: string;
+  /** Whose jobs can bring it back, "" for none. */
+  repository: string;
+  /** What the rule measures can be charted. */
+  chart: boolean;
+  evidence: Record<string, unknown>;
+};
+
+/** Whether what is said here is all there is. */
+export type Known = {
+  at: string;
+  /** Nothing is missing: an empty list then means that nothing is wrong. */
+  sure: boolean;
+  /** Which of them didn't answer. */
+  unanswered: string[];
+  /** When the rules last ran, and whether that is lately. */
+  ran: string | null;
+  lately: boolean;
+  /** The rules that could not run then. */
+  failed: { rule: string; summary: string; since: string; why: string }[];
+};
+export type Card = {
+  name: string;
+  repository: string;
+  /** It is a service, and no other thing that a signal names. */
+  service: boolean;
+  severity: Severity;
+  since: string;
+  signals: Signal[];
+};
+export type Health = Known & { services: Card[]; watching: Signal[]; ended: Signal[] };
+export type OneHealth = Known & {
+  name: string;
+  repository: string;
+  service: boolean;
+  open: Signal[];
+  ended: Signal[];
+};
+export type Trend = {
+  label: string;
+  /** Where the rule says that something is wrong. */
+  threshold: number;
+  since: string;
+  until: string;
+  points: { at: string; value: number }[];
+};
+
+/** A name as an address has it; a repository's keeps its slash. */
+const named = (name: string) => name.split("/").map(encodeURIComponent).join("/");
+export const pageOf = (name: string) => `/health/${named(name)}`;
+/** The name a page's address holds; one that is written wrongly stands as it is. */
+export function nameIn(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+export const clientOf = ({ get }: Service) => ({
+  now: () => get<Health>(""),
+  one: (name: string) => get<OneHealth>(`/services/${named(name)}`),
+  trend: ({ rule, key, subject }: Signal) =>
+    get<Trend>(`/chart?${new URLSearchParams({ rule, started: key, subject }).toString()}`),
+});
+
+/** What a job is called on the page of the one service it is for. */
+const CALLED: Record<string, string> = { "needs.check": "Check its needs", "needs.heal": "Heal what is missing" };
+
+/** The jobs that can bring a service back: the engine's own for services that offer its repository, or
+ *  a unit of it ("OWNER/NAME UNIT"). With several units the job's form asks which. */
+export function restoring(jobs: Job[], repository: string) {
+  const its = (value: string) => value === repository || value.startsWith(`${repository} `);
+  const out: { id: string; values: Within; title?: string }[] = [];
+  for (const { id, area, asks } of repository ? jobs : [])
+    for (const ask of area === "services" ? asks : []) {
+      const found = ask.kind === "choice" ? ask.options.map((o) => o.value).filter(its) : [];
+      if (found.length) out.push({ id, values: { [ask.name]: found }, title: CALLED[id] });
+    }
+  return out;
+}

@@ -8,4 +8,4 @@ export { StartHere } from "./StartHere";
 export { StartJob, When } from "./StartJob";
 export type * from "./types";
 export { useJobs } from "./useJobs";
-export { day, going, local, needWords, only } from "./words";
+export { day, going, local, needWords, only, type Within } from "./words";

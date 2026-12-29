@@ -4,12 +4,14 @@ import { After, Before, Given, Then, When } from "quickpickle";
 import { expect, vi } from "vitest";
 import { areas } from "../../app/src/areas";
 import { Console } from "../../app/src/Console";
-import { ask, names, SITES } from "./serving";
+import { ask, names, SITES, type Asked } from "./serving";
 
 // The browser's fetch goes to the real server with the headers the browser and the sign-in proxy add.
 const HERE = { host: "console.example.org", origin: "https://console.example.org" };
 type World = {
   services?: Record<string, string>;
+  traded?: Asked["traded"];
+  signIn?: Asked["signIn"];
   headers?: Record<string, string>;
   opened: string[];
   /** The site this page was left for. */
@@ -37,7 +39,8 @@ Before(async (world: World) => {
     if (path.startsWith("http://127.0.0.1:")) return real(path, init);
     const { method, body } = init ?? {};
     const headers = { ...world.headers, ...HERE, ...(init?.headers as Record<string, string>) };
-    const a = await ask({ method, path, headers, body: body as string, sites: SITES, services: world.services });
+    const { services, traded, signIn } = world;
+    const a = await ask({ method, path, headers, body: body as string, sites: SITES, services, traded, signIn });
     return new Response(a.body, { status: a.status });
   });
 });

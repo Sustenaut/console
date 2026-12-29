@@ -1,21 +1,30 @@
 // What an area's own pages ask, passed on to its service: /api/<key>/… here is /console/<key>/…
-// there, with the signed-in person's token. The service decides what the person may see and do.
+// there, with the signed-in person's token or one traded for it (trade.ts). The service decides what
+// the person may see and do.
 import type { Area } from "@console/contract";
 import type { IncomingMessage } from "node:http";
+import type { Config } from "./config";
 import { whole } from "./whole";
 
 const TIMEOUT = 30_000; // a change opens a pull request before it answers
 const MOST_ASKED = 16_384; // bytes, as the engine itself takes
 
 export type Passed = { status: number; body: string };
-const refused = (status: number, why: string): Passed => ({ status, body: JSON.stringify({ refused: why }) });
+export const refused = (status: number, why: string): Passed => ({ status, body: JSON.stringify({ refused: why }) });
 
-/** The areas that have a service here, and where each one's paths begin. */
-export function routes(areas: Area[], services: Record<string, string>): Map<string, string> {
+/** Where an area's paths begin at its service, and the scope of the token that one takes, when it is
+ *  not the person's own. */
+export type Route = { base: string; scope?: string };
+
+/** The areas that have a service here. */
+export function routes(areas: Area[], { services, traded }: Pick<Config, "services" | "traded">): Map<string, Route> {
   return new Map(
-    areas.flatMap(({ key, service }) =>
-      service && Object.hasOwn(services, service) ? [[key, `${services[service]}/console/${key}`] as const] : [],
-    ),
+    areas.flatMap(({ key, service }): [string, Route][] => {
+      if (!service) return [];
+      if (Object.hasOwn(traded, service))
+        return [[key, { base: `${traded[service].at}/console/${key}`, scope: traded[service].scope }]];
+      return Object.hasOwn(services, service) ? [[key, { base: `${services[service]}/console/${key}` }]] : [];
+    }),
   );
 }
 

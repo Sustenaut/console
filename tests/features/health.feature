@@ -1,0 +1,199 @@
+Feature: Health, inside the console
+  What is wrong now, since when and what brings it back are at /health, as observability gives them
+  at /console/health. The jobs that bring a service back are the engine's own.
+
+  Background:
+    Given notifier is down and its database was not backed up, and storage has old errors
+    And the engine can check and heal notifier
+
+  Rule: What is wrong now
+
+    Scenario: A service with a problem, the worst first
+      When they open "/health"
+      Then the services under "Wrong now" are "notifier, storage"
+      And "notifier" is "Critical", for "It does not answer"
+      And "notifier" says "and 1 less serious"
+      And "storage" is "Warning", for "Errors in its log"
+      And the page does not say "There may be more"
+
+    Scenario: Only what is sure is called fine
+      Given nothing is wrong
+      When they open "/health"
+      Then the page says "Nothing is wrong. The rules last ran"
+
+    Scenario Outline: What can't be known is said, and never called fine
+      Given nothing is wrong
+      And <what>
+      When they open "/health"
+      Then the page says "No problem is known, but there may be one:"
+      And the page says "<said>"
+      And the page does not say "Nothing is wrong"
+
+      Examples:
+        | what                                     | said                                                  |
+        | BigQuery did not answer observability    | BigQuery didn't answer.                               |
+        | storage did not answer observability     | so is whether the rules ran.                          |
+        | the rules never said that they ran       | The rules have not said yet that they ran.            |
+        | the rules ran hours ago                  | Nothing was checked since.                            |
+        | the rule "slow_pages" could not run      | so this is not watched: Pages that are slow. (no such table) |
+
+    Scenario: What is missing is said beside what is wrong
+      Given BigQuery did not answer observability
+      When they open "/health"
+      Then the page says "There may be more than is shown here:"
+      And the services under "Wrong now" are "notifier, storage"
+
+    Scenario: Something wrong with the watching itself, a note, and what is over
+      Given the rules don't run, a note about docs, and a problem of auth that ended
+      When they open "/health"
+      Then the page says "Something is wrong with the watching itself."
+      And "The watching itself" says "Start the evaluator's job again."
+      And the link "Open observability" goes to "/health/observability"
+      And the services under "Good to know" are "docs"
+      And "Ended in the last day" says "for 25 min"
+      And the services under "Ended in the last day" are "auth"
+
+    Scenario Outline: How long a problem took
+      Given a problem of auth that took <minutes> minutes
+      When they open "/health"
+      Then "Ended in the last day" says "for <said>"
+
+      Examples:
+        | minutes | said        |
+        | 0       | 1 min       |
+        | 200     | 3 h 20 min  |
+        | 4320    | 3 days      |
+
+    Scenario: A problem that is about no service still has a page
+      Given a problem of "Sustenaut/pub-docs", which is no service
+      When they open "/health"
+      And they follow "Sustenaut/pub-docs"
+      Then the page is headed "Sustenaut/pub-docs"
+      And the page says "No job here reaches it"
+
+  Rule: One service, and the way back
+
+    Scenario: What is wrong with it, and what brings it back
+      When they open "/health"
+      And they follow "notifier"
+      Then the address is "/health/notifier"
+      And the breadcrumbs are "Home, Health, notifier"
+      And the page says "It does not answer"
+      And the page says "What brings it back: Check its needs, then heal it."
+      And the evidence is "Checks failed: 5; Log: https://logs.example.org/notifier"
+      And the page does not say "sender_prefix"
+
+    Scenario: The engine's own jobs for it, and no other service's
+      When they open "/health/notifier"
+      Then the jobs offered are "Check its needs, Heal what is missing"
+      When they press "Heal what is missing"
+      Then the address is "/health/notifier?job=needs.heal"
+      And the form asks "Units" with "app, worker"
+      When they press "Not now"
+      Then the address is "/health/notifier"
+
+    Scenario: What was measured, against where the rule draws its line
+      When they open "/health/notifier"
+      Then the chart "Failed checks, against 3" has 4 points
+      When they point at the middle of the chart
+      Then the chart says "5"
+      When they point away from the chart
+      Then the page says "Highest: 5"
+
+    Scenario Outline: A chart that is not there
+      Given the chart is answered with <what>
+      When they open "/health/notifier"
+      Then the page says "<said>"
+
+      Examples:
+        | what          | said                                 |
+        | nothing in it | Nothing was measured around it.      |
+        | a refusal     | BigQuery didn't answer.              |
+
+    Scenario: A problem too young for a chart
+      Given the chart is answered with no such signal
+      When they open "/health/notifier"
+      Then the page says "Checks failed"
+      And there is no chart, and nothing is said about it
+
+    Scenario: What happened, problems and runs in one list
+      Given notifier was healed after an earlier problem
+      When they open "/health/notifier"
+      Then what happened is
+        | Began: It does not answer                    |
+        | Ended: It does not answer after 3 h 20 min   |
+        | Heal notifier: Healed                        |
+        | Started: Heal notifier by dana@example.org   |
+        | Began: It does not answer                    |
+        | Began: Its database was not backed up        |
+      And the link "Started: Heal notifier" goes to "/jobs/runs/heal:1"
+
+    Scenario: A run that stopped without a word
+      Given a heal of notifier stopped without saying at what
+      When they open "/health/notifier"
+      Then the page says "Heal notifier: stopped"
+
+    Scenario: A run that is going is shown where it brings something back
+      Given notifier is being healed
+      When they open "/health/notifier"
+      Then the page says "1 of 2 needs looked at"
+
+    Scenario: Seeing is one role, restoring another
+      Given they hold the role "observability" alone
+      When they open "/health/notifier"
+      Then the page says "Restoring needs the role convergence."
+      And the page says "The engine's runs are not here: they need the role convergence."
+
+    Scenario: Nothing is said to have happened only when everything was read
+      Given they hold the role "observability" alone
+      When they open "/health/auth"
+      Then the page says "Nothing is wrong with it."
+      And the page says "The engine's runs are not here: they need the role convergence."
+      And the page does not say "Nothing in the last 30 days."
+
+    Scenario: The engine's own trouble is told in its words
+      Given the engine can't say which jobs there are: "The clone of state.json is gone."
+      When they open "/health/notifier"
+      Then the page says "The clone of state.json is gone."
+      And the page says "The engine's runs could not be read."
+      And the page does not say "The engine offers no job for it."
+
+    Scenario: A service that nothing is wrong with
+      When they open "/health/auth"
+      Then the page says "Nothing is wrong with it."
+      And the page says "The engine offers no job for it."
+      And the page says "Nothing in the last 30 days."
+
+    Scenario: What can't be known of one service is said there too
+      Given BigQuery did not answer observability
+      When they open "/health/auth"
+      Then the page says "No problem is known, but there may be one:"
+      And the page says "Some of its problems may be missing"
+      And the page does not say "Nothing is wrong with it."
+      And the page does not say "Nothing in the last 30 days."
+
+    Scenario: With the watching broken, no service is called fine
+      Given the rules don't run, a note about docs, and a problem of auth that ended
+      When they open "/health/data"
+      Then the page says "Something is wrong with the watching itself."
+      And the page does not say "Nothing is wrong with it."
+
+    Scenario: The service that does the watching shows what is wrong with that
+      Given the rules don't run, a note about docs, and a problem of auth that ended
+      When they open "/health/observability"
+      Then the page says "The rules don't run"
+      And the page says "What brings it back: Start the evaluator's job again."
+
+    Scenario: A problem of several days has its days on the chart
+      Given the chart is of four days
+      When they open "/health/notifier"
+      Then the chart's ends name their days
+
+    Scenario Outline: A name that nothing is known of
+      When they open "<path>"
+      Then the page says "Nothing is known of <name>"
+
+      Examples:
+        | path          | name |
+        | /health/nope  | nope |
+        | /health/%zz   | %zz  |

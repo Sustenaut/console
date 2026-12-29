@@ -66,7 +66,7 @@ function recorded(outages: Outage[], days: number): string {
   const which = open < outages.length ? `${open} of them` : open === 1 ? "it" : "they";
   const unsaid = open ? ` How long ${which} lasted was not recorded.` : "";
   if (!known.length) return `${many}.${unsaid}`;
-  const sum = long(known.reduce((a, b) => a + b));
+  const sum = long(known.reduce((a, b) => a + b, 0));
   if (known.length === 1) return `${many}, ${open ? "one " : ""}of ${sum}.${unsaid}`;
   return `${many}, ${sum} together, the longest ${long(Math.max(...known))}.${unsaid}`;
 }

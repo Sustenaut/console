@@ -4,7 +4,17 @@ import type { Job, Run } from "@console/jobs";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Given, Then, When, type DataTable } from "quickpickle";
 import { expect } from "vitest";
-import type { Card, Health, OneHealth, Outage, Signal, Sla, Slas, Trend } from "../../packages/area-health/src/client";
+import type {
+  Card,
+  Health,
+  OneHealth,
+  Outage,
+  Signal,
+  Sla,
+  Slack,
+  Slas,
+  Trend,
+} from "../../packages/area-health/src/client";
 import { names, service, type Asked } from "./serving";
 import { signingIn, token } from "./trade.steps";
 
@@ -42,6 +52,8 @@ const signal = (about: string, title: string, more: Partial<Signal> = {}): Signa
   about,
   repository: at(about),
   chart: false,
+  slack: { began: { state: "unknown" }, ended: more.ended ? { state: "unknown" } : null },
+  phone: false,
   evidence: {},
   ...more,
 });
@@ -197,6 +209,7 @@ Given("notifier is down and its database was not backed up, and storage has old 
     ran: ago(4),
     lately: true,
     failed: [],
+    told: true,
     services: [card("notifier", [down, old]), card("storage", [errors])],
     watching: [],
     ended: [],
@@ -287,6 +300,26 @@ Given("the chart is answered with no such signal", (world: World) => {
 Given("notifier was healed after an earlier problem", (world: World) => {
   world.before = [signal("notifier", "It does not answer", { started: ago(360), key: ago(360), ended: ago(160) })];
   world.runs = [healed({}), healed({ id: "heal:0", title: "Heal auth", about: [at("auth")] })];
+});
+const toldOf = (state: string, minutes: number): Slack =>
+  state === "told" ? { state, at: ago(minutes) } : { state: state as "left_out" | "not_told" | "unknown" };
+Given("Slack is {word} of what is wrong with notifier", (world: World, state: string) => {
+  world.health.services[0].signals[0].slack = { began: toldOf(state, 26), ended: null };
+});
+Given("what is wrong with notifier pages a phone", (world: World) => {
+  world.health.services[0].signals[0].phone = true;
+});
+Given(
+  "an earlier problem of notifier, its start {word} and its end {word}",
+  (world: World, start: string, end: string) => {
+    const slack = { began: toldOf(start, 357), ended: toldOf(end, 158) };
+    world.before = [
+      signal("notifier", "It does not answer", { started: ago(360), key: ago(360), ended: ago(160), slack }),
+    ];
+  },
+);
+Given("what Slack was told can't be read", (world: World) => {
+  world.health.told = false;
 });
 Given("notifier is being healed", (world: World) => {
   world.runs = [healed({ state: "running", step: "1 of 2 needs looked at", ended_at: null })];

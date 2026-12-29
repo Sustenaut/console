@@ -8,7 +8,7 @@ import { useMemo } from "react";
 import { Chart } from "./Chart";
 import { clientOf, restoring, type OneHealth, type Signal } from "./client";
 import { OneSla } from "./Sla";
-import { Evidence, Severe, Unsure, lasted, missing } from "./words";
+import { Evidence, Severe, Told, Unsure, lasted, missing, told } from "./words";
 
 const MINUTE = 60_000;
 const LATEST = 20; // what happened, the newest
@@ -34,6 +34,7 @@ function Open({ of: s, service }: { of: Signal; service: Service }) {
           <strong>What brings it back: </strong>
           {s.restore}
         </p>
+        <Told of={s} />
         {s.chart && <Measured of={s} service={service} />}
         <Evidence of={s} />
         <p className="m-0 text-sm text-muted">{s.summary}</p>
@@ -47,8 +48,18 @@ type Happened = { at: string; said: string; more?: string; href?: string };
 /** The problems and the runs as one list of what happened, the newest first. */
 function happened({ open, ended }: OneHealth, runs: Run[]): Happened[] {
   const out: Happened[] = [...open, ...ended].flatMap((s) => [
-    { at: s.started, said: `Began: ${s.title}` },
-    ...(s.ended ? [{ at: s.ended, said: `Ended: ${s.title}`, more: `after ${lasted(s.started, s.ended)}` }] : []),
+    { at: s.started, said: `Began: ${s.title}`, more: told(s.slack.began, s.started) },
+    ...(s.ended
+      ? [
+          {
+            at: s.ended,
+            said: `Ended: ${s.title}`,
+            more: [`after ${lasted(s.started, s.ended)}`, s.slack.ended && told(s.slack.ended, s.ended)]
+              .filter(Boolean)
+              .join("; "),
+          },
+        ]
+      : []),
   ]);
   for (const run of runs) {
     const href = runAt(run.id);
@@ -59,9 +70,15 @@ function happened({ open, ended }: OneHealth, runs: Run[]): Happened[] {
 }
 
 /** What the list of what happened leaves out, a line each. */
-function leftOut({ repository, unanswered }: OneHealth, { it, problem }: ReturnType<typeof useJobs>["runs"]): string[] {
+function leftOut(
+  { repository, unanswered, told, open, ended }: OneHealth,
+  { it, problem }: ReturnType<typeof useJobs>["runs"],
+): string[] {
   const out: string[] = [];
   if (unanswered.length) out.push("Some of its problems may be missing: not everything answered, as said above.");
+  if (!told && open.length + ended.length) out.push("Whether Slack was told could not be read.");
+  else if (ended.some((s) => s.slack.ended?.state === "unknown"))
+    out.push("Whether Slack was told is kept for a week after a problem ends.");
   if (!repository || (it && !problem)) return out; // no run can be about it, or all were read
   if (!problem) out.push("The engine's runs are still being read.");
   else if (problem.status === 403) out.push("The engine's runs are not here: they need the role convergence.");

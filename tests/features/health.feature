@@ -128,6 +128,50 @@ Feature: Health, inside the console
         | Began: Its database was not backed up        |
       And the link "Started: Heal notifier" goes to "/jobs/runs/heal:1"
 
+    Scenario Outline: Who was told of what is wrong
+      Given Slack is <state> of what is wrong with notifier
+      When they open "/health/notifier"
+      Then the page says "Who was told: <said>"
+      And the page does not say "iLert"
+
+      Examples:
+        | state    | said                                                    |
+        | told     | Slack,                                                  |
+        | left_out | Nobody in Slack: the notifier is set not to post this. |
+        | not_told | Slack has not been told yet.                            |
+        | unknown  | It is not known whether Slack was.                      |
+
+    Scenario: What pages a phone says so, and not that anyone answered
+      Given what is wrong with notifier pages a phone
+      When they open "/health/notifier"
+      Then the page says "Cloud Monitoring is set to page through iLert for incidents like this. Whether that reached anyone is not known here."
+
+    Scenario Outline: What happened says what Slack was told
+      Given an earlier problem of notifier, its start <start> and its end <end>
+      When they open "/health/notifier"
+      Then the page says "Began: It does not answer <began>"
+      And the page says "Ended: It does not answer after 3 h 20 min; <ended>"
+
+      Examples:
+        | start    | end      | began                      | ended                      |
+        | told     | told     | Slack was told 3 min later | Slack was told 2 min later |
+        | left_out | not_told | not one for Slack          | Slack was not told         |
+
+    Scenario: What is no longer known of Slack is said once
+      Given an earlier problem of notifier, its start unknown and its end unknown
+      When they open "/health/notifier"
+      Then the page says "Whether Slack was told is kept for a week after a problem ends."
+
+    Scenario: What Slack was told can't be read
+      Given what Slack was told can't be read
+      When they open "/health/notifier"
+      Then the page says "Whether Slack was told could not be read."
+
+    Scenario: That is no matter where nothing was wrong
+      Given what Slack was told can't be read
+      When they open "/health/auth"
+      Then the page says "Nothing in the last 30 days."
+
     Scenario: A run that stopped without a word
       Given a heal of notifier stopped without saying at what
       When they open "/health/notifier"

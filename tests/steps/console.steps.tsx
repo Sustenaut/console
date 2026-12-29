@@ -17,6 +17,8 @@ type World = {
   /** The site this page was left for. */
   went?: string;
   grew: number;
+  /** How long between two looks while something moves, in milliseconds. */
+  pace?: number;
   device?: EventTarget & { matches: boolean };
   user: ReturnType<typeof userEvent.setup>;
 };
@@ -26,7 +28,7 @@ Before(async (world: World) => {
   history.replaceState(null, "", "/");
   document.title = "";
   delete document.documentElement.dataset.theme;
-  Object.assign(world, { headers: undefined, opened: [], went: undefined, user: userEvent.setup() });
+  Object.assign(world, { headers: undefined, opened: [], went: undefined, pace: undefined, user: userEvent.setup() });
   vi.stubGlobal("scrollTo", () => undefined);
   vi.stubGlobal("open", (href: string, target: string, features: string) => {
     if (target === "_self") return void (world.went = href); // the page is left for it
@@ -61,8 +63,8 @@ const theSwitch = () => screen.getByRole("switch", { name: "Dark mode" });
 
 const heading = () => screen.findByRole("heading", { level: 1 });
 // Read again at once while something moves, and not again within a scenario otherwise.
-const soon = (moving: boolean) => (moving ? 10 : 60_000);
-const open = async () => {
+const open = async ({ pace = 10 }: World) => {
+  const soon = (moving: boolean) => (moving ? pace : 60_000);
   render(<Console areas={areas} pace={soon} />);
   await heading();
 };
@@ -106,15 +108,15 @@ Given("they are on a phone", () => {
 
 When("they open {string}", async (world: World, path: string) => {
   history.replaceState(null, "", path);
-  await open();
+  await open(world);
   world.grew = history.length;
 });
-When("they load the page again", async () => {
+When("they load the page again", async (world: World) => {
   cleanup();
   delete document.documentElement.dataset.theme;
   vi.resetModules();
   await import("../../app/src/early"); // what the page's head runs
-  await open();
+  await open(world);
 });
 When("they press {string}", async (world: World, name: string) =>
   world.user.click(await screen.findByRole("button", { name })),

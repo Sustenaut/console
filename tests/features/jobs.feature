@@ -137,6 +137,16 @@ Feature: Jobs, inside the console
       When the nightly has ended
       Then the button "Run it now" can be pressed
 
+    Scenario: Its button comes back soon after the run ended, not only at the next slow look
+      Given the console looks every 300 ms
+      And the nightly is going
+      When they open "/jobs?tab=start&job=fleet-run.nightly"
+      Then the button "Run it now" waits, saying "A run of nightly is going: wait for it to end."
+      When the nightly has ended, which the engine has yet to see on GitHub
+      Then the button "Run it now" waits, saying "A run of nightly is going: wait for it to end."
+      When the nightly has ended
+      Then the button "Run it now" can be pressed
+
     Scenario: Cancelled while it starts, the question stays until the engine has undone it
       When they open "/jobs?tab=start&job=window.open"
       And they type "fix a client" as "Why"

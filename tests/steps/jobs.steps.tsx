@@ -13,6 +13,7 @@ type World = {
   services: Record<string, string>;
   stops: (() => void)[];
   asked: string[];
+  pace?: number;
   /** While it is there, what is read waits for it. */
   wait?: Promise<void>;
   go?: () => void;
@@ -204,6 +205,15 @@ Given("the nightly is going", (world: World) => {
       journal: "https://github.com/Sustenaut/release-controlplane/actions/runs/7",
     }),
   );
+});
+Given("the console looks every {int} ms", (world: World, pace: number) => {
+  world.pace = pace;
+});
+When("the nightly has ended, which the engine has yet to see on GitHub", async (world: World) => {
+  const looks = () => world.asked.filter((call) => call === `GET ${ROOT}`).length;
+  const before = looks();
+  Object.assign(world.runs.operations[0], { state: "done", step: "Done", ended_at: minutes(0) });
+  await waitFor(() => expect(looks()).toBeGreaterThan(before)); // it is still blocked in this one
 });
 When("the nightly has ended", (world: World) => {
   world.jobs.jobs.find((j) => j.id === "fleet-run.nightly")!.blocked = "";

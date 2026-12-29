@@ -1,7 +1,7 @@
 // How the Health pages say what observability answers.
 import { day, local } from "@console/jobs";
 import { Callout, OutLink, Tag, type Tone } from "@sustenaut/ui";
-import type { Known, Severity, Signal } from "./client";
+import type { Known, Severity, Signal, Slack } from "./client";
 
 const SAID: Record<Severity, [string, Tone]> = {
   critical: ["Critical", "danger"],
@@ -25,6 +25,33 @@ export function long(seconds: number): string {
   if (minutes < 60) return `${Math.max(1, minutes)} min`;
   if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
   return `${Math.round(minutes / 1440)} days`;
+}
+
+/** What Slack was told of something that happened then, in a few words; nothing when nobody knows. */
+export function told(slack: Slack, happened: string): string {
+  if (slack.state === "told") return `Slack was told ${lasted(happened, slack.at)} later`;
+  return { left_out: "not one for Slack", not_told: "Slack has not been told", unknown: "" }[slack.state];
+}
+
+/** Who was told of a problem that is open. */
+export function Told({ of: { slack, phone } }: { of: Signal }) {
+  const { began } = slack;
+  const said =
+    began.state === "told"
+      ? `Slack, ${day(began.at)}.`
+      : {
+          left_out: "Nobody in Slack: the notifier is set not to post this.",
+          not_told: "Slack has not been told.",
+          unknown: "It is not known whether Slack was.",
+        }[began.state];
+  return (
+    <p className="m-0">
+      <strong>Who was told: </strong>
+      {said}
+      {phone &&
+        " Cloud Monitoring pages through iLert for most incidents like this, but for a few senders it is set not to. Whether anyone was reached is not known here."}
+    </p>
+  );
 }
 
 /** What can't be known now, a line each. */

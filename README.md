@@ -51,13 +51,14 @@ console approvals" and sends them back to `/releases/return`. The server draws n
 them on to `/releases/approval` with GitHub's code in the fragment and nothing else GitHub added
 (`server/src/returned.ts`), since Chrome once took a page at GitHub's own long address for phishing.
 That page takes the code out of the address, gives it to the engine once, and shows what GitHub then
-has on record. This server and
-the browser never hold a token of theirs. Approving on GitHub stays possible beside it.
+has on record. This server and the browser never hold a token of theirs. Approving on GitHub stays
+possible beside it.
 
 **Health never calls clear what it can't know.** Observability says whether anything is missing from
 its answer: a source that did not answer, rules that did not run or could not. `/health` says each of
 those in a line, and "Nothing is wrong" only when there is none. What brings a service back is the
-engine's own jobs, offered on the service's page to those whose role starts them.
+engine's own jobs, offered on the service's page to those whose role starts them. That page also says
+whether Slack was told, as far as the notifier keeps it, and never that somebody read it.
 
 **An SLA here says how soon a failure is noticed.** `/health?tab=slas` shows that beside each
 service's recorded outages of the last 30 days, and never one as a share of the other: nobody has

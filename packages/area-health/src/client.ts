@@ -3,6 +3,8 @@ import type { Service } from "@console/contract";
 import type { Job, Within } from "@console/jobs";
 
 export type Severity = "critical" | "warning" | "info";
+/** Whether Slack was told: when, not since no route posts it, not yet, or nobody knows any more. */
+export type Slack = { state: "told"; at: string } | { state: "left_out" | "not_told" | "unknown" };
 export type Signal = {
   rule: string;
   subject: string;
@@ -23,6 +25,10 @@ export type Signal = {
   repository: string;
   /** What the rule measures can be charted. */
   chart: boolean;
+  /** What the notifier told Slack of its start, and of its end once it has one. */
+  slack: { began: Slack; ended: Slack | null };
+  /** Cloud Monitoring is set to page a phone for it. */
+  phone: boolean;
   evidence: Record<string, unknown>;
 };
 
@@ -36,6 +42,8 @@ export type Known = {
   /** When the rules last ran, and whether that is lately. */
   ran: string | null;
   lately: boolean;
+  /** What the notifier told Slack could be read. */
+  told: boolean;
   /** The rules that could not run then. */
   failed: { rule: string; summary: string; since: string; why: string }[];
 };

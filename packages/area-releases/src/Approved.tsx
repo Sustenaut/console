@@ -92,12 +92,13 @@ function Last({ service, every, onGo, sent }: AreaProps & { sent?: { code: strin
     <Reading of={read} what="how your approval went">
       {({ last, problem }) => {
         // Until the engine answers with what came of this visit's own code, nothing else passes for it.
+        // Once it does, an answer to the code itself that never arrived is no matter.
         const lost = sent && last?.round !== sent.state;
         return (
           <>
-            <RefusedCallout problem={problem} />
             {lost && (
               <>
+                <RefusedCallout problem={problem} />
                 <Callout tone="warning">
                   The engine has no outcome of the approval you just gave at GitHub. See whether its wave still waits,
                   and approve it again if so.

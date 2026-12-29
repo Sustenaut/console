@@ -317,6 +317,16 @@ Feature: Releases, inside the console
         | 409    | There is no approval of yours that waits |
         | 503    | The engine is starting                 |
 
+    Scenario: An answer lost on its way doesn't matter once the engine says how it went
+      Given the engine is at work on their approval
+      And the engine answers GitHub's code with 502 "The service did not answer as it should."
+      When they open "/releases/approved?code=c1&state=s1"
+      Then the page says "Approving the wave"
+      And the page does not say "The service did not answer"
+      When GitHub has the approval on record
+      Then the address is "/jobs/runs/wave:w1"
+      And the engine was given GitHub's code once
+
     Scenario: Nor when the look after it failed too
       Given their last approval was taken, but may still stand at GitHub
       And the engine answers GitHub's code with 503 "The engine is starting"

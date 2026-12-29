@@ -343,6 +343,9 @@ Given("their last approval was taken, but may still stand at GitHub", (world: Wo
 Given("the engine answers GitHub's code with {int} {string}", (world: World, status: number, said: string) => {
   world.no = [status, said];
 });
+Given("the engine is at work on their approval", (world: World) => {
+  world.approval = approval({ round: "s1", state: "approving" });
+});
 Given("the last approval can't be read", (world: World) => {
   world.blind = 503;
 });

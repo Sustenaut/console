@@ -50,7 +50,7 @@ export type Approval = {
   record: { login: string; state: string; comment: string }[];
 };
 /** `problem` is why what GitHub sent now came to nothing, or its answer was lost: `last` may then be
- *  an earlier one. */
+ *  an earlier one, or this one all the same, which its `round` says. */
 export type Approvals = { last: Approval | null; problem?: Refused };
 
 export const clientOf = ({ get, post }: Service) => {

@@ -14,18 +14,24 @@ on:
   # ready job also waits for the integrations check on that commit.
   workflow_run: { workflows: [ci], types: [completed], branches: [main] }
   workflow_dispatch:
+    inputs:
+      commit: { description: "Go back to this commit (all 40 characters), which ran before. Merges are not deployed from then on.", type: string, default: '' }
+      end_hold: { description: Deploy main again after going back, type: boolean, default: false }
 
 permissions:
   actions: read
   contents: read
+  deployments: write
   packages: write
 
 jobs:
   deploy:
-    uses: Sustenaut/pubdeploy/.github/workflows/k8s-deploy.yml@0382849530de0d7f15745bcf9e4bc41c4a68fd49 # v0.20.6
+    uses: Sustenaut/pubdeploy/.github/workflows/k8s-deploy.yml@05396575e24d9b3ef67a08635c22cf5584ab945c # v0.21.0
     with:
       image: ghcr.io/sustenaut/console
       deploys: k8s console DEPLOY_CONSOLE
+      commit: ${{ inputs.commit || '' }}
+      end-hold: ${{ inputs.end_hold || false }}
       # The image starts as its own user without node_modules, serves its page, says nobody is
       # signed in without the proxy's headers, and refuses to start without its settings.
       check: |

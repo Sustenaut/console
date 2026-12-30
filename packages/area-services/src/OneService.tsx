@@ -60,7 +60,7 @@ export function OneService({ repository, service, jobs, every, onGo }: AreaProps
     setBusy(true);
     setProblem(undefined);
     try {
-      onGo(runAt((await starts.start(id, values)).id));
+      onGo(runAt((await starts.start(id, values)).run.id));
     } catch (e) {
       setProblem(refusal(e));
       setBusy(false);

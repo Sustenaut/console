@@ -17,7 +17,7 @@ type World = {
   jobs: Job[];
   approval: Approval | null;
   /** Where the press leads. */
-  go: string;
+  go?: string;
   /** What GitHub's code is refused with, and the status of that. */
   no?: [number, string];
   /** What the engine answers a look at the last approval with, while it can't. */
@@ -139,6 +139,36 @@ const approval = (more: Partial<Approval>): Approval => ({
 });
 const APPROVED = { login: "dana-gh", state: "approved", comment: "Approved in the console" };
 
+const WHAT_GOES = {
+  title: "Release 3 packages, signed with your key?",
+  lines: ["Your approval at GitHub covers all of them."],
+  note: "",
+  confirm: "Continue to GitHub",
+  tiers: [
+    [
+      {
+        name: "tool",
+        size: "breaking",
+        version: "1.0.0",
+        changes: waits("removed: The old `hi`", "fixed: One bug less"),
+      },
+      { name: "base", size: "fix", version: "1.0.0", changes: waits("fixed: One bug less") },
+    ],
+    [{ name: "shop", size: "new", version: "", changes: waits("added: Carts") }],
+  ],
+};
+const WAVE = run("wave:w9", "Release wave of 3 packages", {
+  state: "waiting",
+  step: "Waits for approval on GitHub",
+  action: "wave.start",
+  about: ["tool", "base", "shop"],
+  steps: [
+    { name: "tool", state: "waiting", said: "", tier: 1 },
+    { name: "base", state: "waiting", said: "", tier: 1 },
+    { name: "shop", state: "waiting", said: "needs tool", tier: 2 },
+  ],
+});
+
 function answer(world: World, what: string): unknown {
   const [method, path] = what.split(/[ ?]/);
   if (path === "/console/releases/approval") {
@@ -147,6 +177,11 @@ function answer(world: World, what: string): unknown {
     if (method === "POST" && !world.no) world.approval = approval({ round: "s1", state: "approving" });
     const said = { format: "wave-approval/1", last: world.approval };
     return method === "POST" && world.no ? undefined : said;
+  }
+  if (path === "/console/jobs/wave.start/question") return { seen: "ab12", question: WHAT_GOES };
+  if (path === "/console/jobs/wave.start/start") {
+    world.runs.unshift(WAVE);
+    return { run: WAVE, go: world.go };
   }
   if (path.endsWith("/approve")) return { run: world.runs[0], go: world.go };
   if (path === "/console/operations") return { format: "operations/1", operations: world.runs };
@@ -263,6 +298,33 @@ Given("a wave may be of tool alone", (world: World) => {
         }
       : it,
   );
+});
+Given(/^everything that is due goes in one wave(, with no approval here)?$/, (world: World, not?: string) => {
+  world.found.jobs = ["wave.start"];
+  world.go = not ? undefined : "https://github.com/login/oauth/authorize?client_id=a&state=s1";
+  world.jobs = [
+    ...jobs,
+    job("wave.start", "Start the release wave", {
+      asks_first: true,
+      question: { title: "", lines: [], note: "", confirm: "See what goes" },
+    }),
+  ];
+});
+Given("tool may be released alone", (world: World) => {
+  of(world, "tool").jobs.unshift({ id: "fleet-run.wave", values: { package: "tool" } });
+});
+Then("what goes is {string}", async (_: World, said: string) => {
+  const region = await screen.findByRole("region", { name: "What goes" });
+  const tiers = [...region.querySelectorAll(":scope > ol > li")].map((li) => {
+    const packages = [...li.querySelectorAll(":scope > ul > li > span")];
+    const line = (it: Element) => [...it.children].map((c) => c.textContent).join(" ");
+    return `${li.querySelector("strong")?.textContent}: ${packages.map(line).join(", ")}`;
+  });
+  expect(tiers).toEqual(said.split("; "));
+});
+Then("of tool the changes are in sight: {string}", (_: World, said: string) => {
+  const open = [...screen.getByRole("region", { name: "What goes" }).querySelectorAll("details[open] li")];
+  expect(open.map((li) => li.textContent)).toEqual(names(said));
 });
 Given("the engine has read no package", (world: World) => {
   world.found.packages = [];

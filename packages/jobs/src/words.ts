@@ -16,6 +16,10 @@ export const clock = (at?: string) =>
 /** The times an engine's sentence holds, on the reader's own clock. */
 export const local = (said: string) => said.replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ/g, day);
 
+/** What a step says, after the tier it goes in where there are several. */
+export const stepSaid = ({ tier, said }: Run["steps"][number], tiers: number) =>
+  [tier && tiers > 1 && `Tier ${tier}`, said && local(said)].filter(Boolean).join(": ");
+
 /** A need's state in words, the same wherever a need is shown. */
 export const needWords = (state: string) => ({ drift: "drifted", unknown: "not known" })[state] ?? state;
 

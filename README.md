@@ -45,6 +45,11 @@ seconds before it ends (`server/src/trade.ts`). A change must come from the cons
 decides whether the person may make it. The console gives the frame, the heading, the breadcrumbs and
 the address; the app draws the rest and knows nothing of its neighbours.
 
+**Start releases everything that is due.** The engine's job `wave.start` is asked first: its question
+holds every package tier by tier (`tiers`), which the dialog lists with their changes, those that break
+something open. Its start answers `go` where the person can approve here: the browser goes on to GitHub
+at once, and that one approval covers every tier. An engine without that job numbers waves, not tiers.
+
 **A release wave is approved here as the person themselves.** The engine answers the press with
 GitHub's address, which is the only one a press opens; GitHub asks them to authorise "Sustenaut
 console approvals" and sends them back to `/releases/return`. The server draws no page there: it leads

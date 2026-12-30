@@ -424,6 +424,6 @@ Then("the field {string} still holds {string}", (_: World, label: string, value:
 });
 Then("the button {string} waits, saying {string}", async (_: World, name: string, why: string) => {
   const button = await screen.findByRole("button", { name });
-  expect(button.getAttribute("aria-disabled")).toBe("true");
+  await waitFor(() => expect(button.getAttribute("aria-disabled")).toBe("true"));
   expect(document.getElementById(button.getAttribute("aria-describedby")!)!.textContent).toBe(why);
 });

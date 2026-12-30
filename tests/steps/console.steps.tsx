@@ -147,6 +147,15 @@ Then("the page is headed {string}", (_: World, text: string) =>
 Then("the page says {string}", (_: World, text: string) =>
   waitFor(() => expect(document.body.textContent).toContain(text)),
 );
+/** What a button says when they point at it is not in sight. */
+const inSight = () => {
+  const page = document.body.cloneNode(true) as HTMLElement;
+  page.querySelectorAll("[role=tooltip]").forEach((tip) => tip.remove());
+  return page.textContent!;
+};
+Then("the page says {string} once", (_: World, text: string) =>
+  waitFor(() => expect(inSight().split(text)).toHaveLength(2)),
+);
 Then("the page does not say {string}", (_: World, text: string) => {
   expect(document.body.textContent).not.toContain(text);
 });

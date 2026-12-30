@@ -310,6 +310,11 @@ Given(/^everything that is due goes in one wave(, with no approval here)?$/, (wo
     }),
   ];
 });
+Given("the engine still reads the repositories", (world: World) => {
+  const why = "11 of 38 repositories are not read yet.";
+  world.found.problem = why;
+  world.jobs.find((j) => j.id === "wave.start")!.blocked = why;
+});
 Given("tool may be released alone", (world: World) => {
   of(world, "tool").jobs.unshift({ id: "fleet-run.wave", values: { package: "tool" } });
 });

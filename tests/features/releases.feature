@@ -156,6 +156,19 @@ Feature: Releases, inside the console
       And they are taken to "https://github.com/login/oauth/authorize?client_id=a&state=s1"
       And the address is "/releases?job=wave.start"
 
+    Scenario Outline: What a wave waits for is said once, <when>
+      Given everything that is due goes in one wave
+      And the engine still reads the repositories
+      When they open "<page>"
+      Then the button "<button>" waits, saying "11 of 38 repositories are not read yet."
+      And the page says "11 of 38 repositories are not read yet." once
+      And the page says "Until every package is read, nobody can say which wave takes what."
+
+      Examples:
+        | when                    | page                     | button                 |
+        | before Start is pressed | /releases                | Start the release wave |
+        | also with its form open | /releases?job=wave.start | See what goes          |
+
     Scenario: A start that leads nowhere else shows the wave
       Given everything that is due goes in one wave, with no approval here
       When they open "/releases?job=wave.start"

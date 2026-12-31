@@ -6,6 +6,7 @@ import { Given, Then, When, type DataTable } from "quickpickle";
 import { expect } from "vitest";
 import type {
   Backup,
+  Runs,
   Card,
   Health,
   OneHealth,
@@ -38,6 +39,8 @@ type World = {
   /** What the engine says of notifier's units, and what it refuses that with. */
   walked: { unit: string; backup?: Backup | null }[];
   noWalk?: number;
+  /** What the engine says notifier runs; none when its deploys can't go back. */
+  ran?: Runs | null;
 };
 
 const [OWN, TRADED] = ["dana.access.token", "dana.for-observability"];
@@ -196,7 +199,7 @@ function engine(world: World, what: string): { status: number; body: unknown } {
   if (path === `/console/services/${at("notifier")}`)
     return world.noWalk
       ? { status: world.noWalk, body: { refused: "no" } }
-      : { status: 200, body: { walked: world.walked } };
+      : { status: 200, body: { walked: world.walked, runs: world.ran } };
   if (path === "/console/jobs/runs") return { status: 200, body: { operations: world.runs, holds: [] } };
   return { status: 404, body: {} };
 }
@@ -320,6 +323,34 @@ When("the engine answers {int} of notifier as the try ends", (world: World, stat
 Given("the run that tries notifier's backup", (world: World) => {
   const run = { id: "heal:9", action: "backup.drill", title: "Try the backup: notifier", area: "health" };
   world.runs = [healed({ ...run, state: "running", step: "Restoring", ended_at: null })];
+});
+const [NEW, OLD] = [
+  { commit: "eeeeeee111", subject: "Sell more", at: ago(50) },
+  { commit: "ddddddd222", subject: "Paint it", at: ago(20) },
+];
+const ran = (more: Partial<Runs>): Runs => ({ now: NEW, state: "done", last: NEW, held: null, brings: "", ...more });
+const RAN: Record<string, Runs> = {
+  "well deployed": ran({}),
+  "being deployed": ran({ state: "running", last: OLD }),
+  "badly deployed": ran({ state: "failed", last: OLD }),
+  "badly deployed, with none before": ran({ state: "failed", last: null }),
+  "held at an earlier version": ran({ now: OLD, last: OLD, held: OLD, brings: "14 merges" }),
+  "held, level with main": ran({ now: OLD, last: OLD, held: OLD }),
+  "never deployed": ran({ now: null, state: "", last: null }),
+};
+Given("notifier is {string}", (world: World, how: string) => {
+  world.ran = RAN[how];
+});
+Given("notifier's deploys can't go back", (world: World) => {
+  world.ran = null;
+});
+const BACK = { id: "repository-job:3", action: "repository.go-back", title: "Take notifier back to ddddddd" };
+Given("a job takes notifier back", (world: World) => {
+  world.runs = [healed({ ...BACK, state: "running", step: "Running on GitHub", ended_at: null })];
+});
+When("that job ends", (world: World) => {
+  world.ran = RAN["held at an earlier version"];
+  world.runs = [healed(BACK)];
 });
 Given("nothing is wrong", (world: World) => {
   world.health.services = [];

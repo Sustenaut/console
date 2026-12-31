@@ -331,6 +331,55 @@ Feature: Health, inside the console
       Then the page says "Try again in a moment."
       And the page says "It does not answer"
 
+  Rule: What it runs, by the deploys recorded on GitHub
+
+    Scenario Outline: A service that is <how>
+      Given notifier is "<how>"
+      When they open "/health/notifier"
+      Then the page says "What it runs"
+      And the page says "<said>"
+      And the page says "<also>"
+      And the page does not say "<never>"
+
+      Examples:
+        | how                              | said                                       | also                                             | never                     |
+        | well deployed                    | eeeeeee                                    | Sell more                                        | known to work             |
+        | being deployed                   | Being deployed since                       | The last version known to work                   | what runs is not known    |
+        | badly deployed                   | did not end well, so what runs is not known | The last version known to work                  | is held                   |
+        | badly deployed, with none before | did not end well, so what runs is not known | No earlier version is known to work.            | is held                   |
+        | held at an earlier version       | It is held at an earlier version, ddddddd  | Main has more than this version: 14 merges.      | what runs is not known    |
+        | held, level with main            | It is held at an earlier version, ddddddd  | until someone deploys main again.                | Main has more             |
+        | never deployed                   | No deploy of it is recorded yet.           | See its deploys on GitHub                        | what runs is not known    |
+
+    Scenario: Going back is seen as its run ends
+      Given notifier is "well deployed"
+      And a job takes notifier back
+      When they open "/health/notifier"
+      Then the page says "Sell more"
+      When that job ends
+      Then the page says "It is held at an earlier version, ddddddd"
+
+    Scenario Outline: Nothing is said of a service <which>
+      Given <given>
+      When they open "/health/notifier"
+      Then the page says "Its SLA"
+      And the page does not say "What it runs"
+
+      Examples:
+        | which                         | given                                                 |
+        | whose deploys can't go back   | notifier's deploys can't go back                      |
+        | that the engine never saw     | the engine refuses what it knows of notifier with 404 |
+
+    Scenario Outline: What runs isn't guessed when the engine answers <status>
+      Given the engine refuses what it knows of notifier with <status>
+      When they open "/health/notifier"
+      Then the page says "<said>"
+
+      Examples:
+        | status | said                                                              |
+        | 403    | Your role doesn't show this now. So what it runs isn't known.     |
+        | 503    | The engine doesn't answer now. So what it runs isn't known.       |
+
   Rule: Its data: whether the backup can be restored
 
     Scenario Outline: What is said of a backup that <state>

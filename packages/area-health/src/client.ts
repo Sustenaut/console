@@ -160,6 +160,27 @@ export const backupsOf =
       walked.flatMap(({ unit, backup }) => (backup ? [{ unit, backup }] : [])),
     );
 
+/** A commit that was deployed, and when. */
+export type Version = { commit: string; subject: string; at: string };
+/** What a repository's units run, as its deploys are recorded on GitHub. */
+export type Runs = {
+  /** What the newest deploy put there; none before the first. */
+  now: Version | null;
+  /** How that deploy went; it is what runs only when `done`. */
+  state: "" | "running" | "done" | "failed";
+  /** The last version known to work. */
+  last: Version | null;
+  /** What it went back to, and since when it is held there. */
+  held: Version | null;
+  /** What deploying main again would bring while it is held, such as "14 merges". */
+  brings: string;
+};
+/** What a repository runs, from the engine's own /console/services; none when its deploys can't go back. */
+export const runsOf =
+  ({ get }: Service) =>
+  (repository: string) =>
+    get<{ runs?: Runs | null }>(`/${named(repository)}`);
+
 /** What a job is called on the page of the one service it is for. */
 const CALLED: Record<string, string> = { "needs.check": "Check its needs", "needs.heal": "Heal what is missing" };
 

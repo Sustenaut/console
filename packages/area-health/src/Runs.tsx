@@ -57,7 +57,7 @@ function Now({ of: { now, state, last, held, brings }, repository }: { of: Runs;
                 The last version known to work: <Said of={last} repository={repository} />
               </>
             ) : (
-              "No earlier version is known to work."
+              "There is no earlier version to go back to."
             )}
           </p>
         </>

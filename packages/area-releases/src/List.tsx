@@ -106,11 +106,14 @@ export function PackageList({ service, jobs, every, query: text, onQuery, onGo }
         const shown = found.packages
           .filter((p) => p.name.toLowerCase().includes(find.trim().toLowerCase()) && (!show || p.waits.length))
           .sort((a, b) => (a.wave ?? 99) - (b.wave ?? 99) || b.waits.length - a.waits.length);
+        // The open form of a job that waits for the same thing says it right there: once is enough.
+        const open = of.jobs.it?.jobs.find((j) => found.jobs.includes(j.id) && j.id === query.get("job"));
         return (
           <>
             {found.problem && (
               <Callout tone="warning">
-                {found.problem} Until every package is read, nobody can say which wave takes what.
+                {open?.blocked !== found.problem && `${found.problem} `}Until every package is read, nobody can say
+                which wave takes what.
               </Callout>
             )}
             <Next found={found}>

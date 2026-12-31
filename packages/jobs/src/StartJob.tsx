@@ -213,6 +213,8 @@ export function StartJob({
       setAsked(undefined);
     }
   };
+  // Refused for what the job itself now says it waits for: that is said once, and goes when the wait ends.
+  if (problem && !problem.lines.length && problem.message === job.blocked) setProblem(undefined);
   const doing = (typeof starting === "object" && starting.step) || "Asking the engine to start";
   const words = (said: string, values: Values) => given(said, job.asks, values);
   return (

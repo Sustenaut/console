@@ -220,8 +220,22 @@ Feature: Jobs, inside the console
       When they open "/jobs?tab=start"
       Then the button "Freeze account changes" waits, saying "Admin window of auth is on."
       When they open "/jobs?tab=start&job=freeze.start"
-      Then the page says "Admin window of auth is on."
+      Then the page says "Admin window of auth is on." once
       And the button "Freeze" waits, saying "Admin window of auth is on."
+
+    Scenario: Refused for what it now waits for, the page says so once, and no longer once it can be started
+      When they open "/jobs?tab=start&job=freeze.start"
+      And the engine refuses with "Admin window of auth is on."
+      And they type "a very good reason" as "Why"
+      And they press "Freeze"
+      Then the page says "Freeze auth?"
+      Given the job "freeze.start" is blocked: "Admin window of auth is on."
+      When they confirm with "Freeze"
+      Then the button "Freeze" waits, saying "Admin window of auth is on."
+      And the page says "Admin window of auth is on." once
+      Given the job "freeze.start" is blocked: ""
+      Then the button "Freeze" can be pressed
+      And the page does not say "Admin window of auth is on."
 
     Scenario: Its button comes back by itself, also when no run ends then
       Given the job "freeze.start" is blocked: "A run of it is going: wait for it to end."

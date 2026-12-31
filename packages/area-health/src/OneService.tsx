@@ -8,6 +8,7 @@ import { useMemo } from "react";
 import { Chart } from "./Chart";
 import { clientOf, restoring, type OneHealth, type Signal } from "./client";
 import { Data } from "./Data";
+import { WhatRuns } from "./Runs";
 import { OneSla } from "./Sla";
 import { Evidence, Severe, Told, Unsure, lasted, missing, told } from "./words";
 
@@ -163,6 +164,7 @@ export function OneService({
             {open.map((s) => (
               <Open key={`${s.rule} ${s.subject}`} of={s} service={service} />
             ))}
+            {repository && <WhatRuns repository={repository} services={services} of={of} />}
             <Panel title="Bring it back">
               <div className="flex flex-col gap-4">
                 {!repository ? (

@@ -69,6 +69,10 @@ whether Slack was told, as far as the notifier keeps it, and never that somebody
 restored the newest backup of its database beside it and checked it, how far that copy reached, and
 offers to try it now. "Never tried from here" is said only when the engine answered so.
 
+**What runs is what the deploys say.** A service's page under Health shows the version its newest deploy
+put there, only when that ended well; else the last one known to work. While the service is held at an
+earlier version it says so, and what deploying main again would bring. Both jobs are in "Bring it back".
+
 **An SLA here says how soon a failure is noticed.** `/health?tab=slas` shows that beside each
 service's recorded outages of the last 30 days, and never one as a share of the other: nobody has
 promised an uptime. Outages that are not known are said to be so, never to be none.

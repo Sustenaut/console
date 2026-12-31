@@ -386,7 +386,7 @@ Given(
     world.times.deploys.longest!.waited = waited * 60;
   },
 );
-Given("{int} deploy and {int} goings back of notifier failed", (world: World, deploys: number, returns: number) => {
+Given("{int} deploy(s) and {int} goings back of notifier failed", (world: World, deploys: number, returns: number) => {
   world.times!.deploys.failed = deploys;
   world.times!.returns.failed = returns;
 });

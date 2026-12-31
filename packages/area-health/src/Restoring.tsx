@@ -29,7 +29,11 @@ function said({ uptime }: Sla, times: Times | undefined): Said | undefined {
   if (!times) return { text: "How long a deploy of it takes is not measured.", little: false };
   const { returns, deploys } = times;
   const [of, one, many] = returns.longest ? [returns, "going back", "goings back"] : [deploys, "deploy", "deploys"];
-  if (!of.longest) return { text: "No deploy of it was timed yet.", little: false };
+  // The engine reads only the newest records, so what isn't among them may still have been.
+  const failed = returns.failed
+    ? ` ${returns.failed === 1 ? "A going back" : `${returns.failed} goings back`} among its last deploys failed.`
+    : "";
+  if (!of.longest) return { text: `None of its last deploys was timed.${failed}`, little: false };
   const restoring = uptime.recovery - uptime.seconds;
   const { seconds, waited, at } = of.longest;
   const left = restoring - seconds;
@@ -38,7 +42,7 @@ function said({ uptime }: Sla, times: Times | undefined): Said | undefined {
     `Of the ${long(restoring)} for restoring it, ${which} took ${long(seconds)}, on ${day(at)}`,
     waited >= WAITED && waited * 2 > seconds ? ` (${long(waited)} of that before it began to roll out).` : ".",
     left >= 60 ? ` That leaves ${long(left)} to notice the call and start it.` : " That leaves no time to start it.",
-    returns.longest ? "" : " No going back was timed yet.",
+    failed || (returns.longest ? "" : " There is no going back among its last deploys."),
   ].join("");
   return { text, little: left < restoring * ENOUGH };
 }

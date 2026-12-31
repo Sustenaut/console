@@ -7,6 +7,7 @@ import { day } from "@console/jobs";
 import { Callout, OutLink, Tag, type Tone } from "@sustenaut/ui";
 import { useMemo } from "react";
 import { clientOf, pageOf, type Answer, type Outage, type Sla, type Slas } from "./client";
+import { Restoring, Timed, Untimed, useTimes } from "./Restoring";
 import { all, long, row } from "./words";
 
 const MINUTE = 60_000; // what observability keeps an answer for
@@ -102,7 +103,7 @@ const Unknown = () => (
   </Callout>
 );
 
-function Row({ of, days }: { of: Sla; days: number }) {
+function Row({ of, days, times }: { of: Sla; days: number; times: ReturnType<typeof useTimes> }) {
   return (
     <li className={row}>
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -114,13 +115,15 @@ function Row({ of, days }: { of: Sla; days: number }) {
       </span>
       {expected(of) && <strong>{expected(of)}</strong>}
       {of.outages && <span>{recorded(of.outages, days) + held(of)}</span>}
+      <Restoring of={of} times={times} />
       <span className="text-sm text-muted">{promises(of).join(" ")}</span>
     </li>
   );
 }
 
-export function SlaList({ service }: AreaProps) {
+export function SlaList({ service, services: engine }: AreaProps) {
   const slas = useSlas(service);
+  const times = useTimes(engine);
   return (
     <Reading of={slas} what="the SLAs">
       {({ services, others, days, unanswered }) => (
@@ -132,12 +135,13 @@ export function SlaList({ service }: AreaProps) {
             in time, it can't be told.
           </p>
           {unanswered.length > 0 && <Unknown />}
+          <Untimed times={times} />
           {!services.length && <p className="m-0">No service has an SLA here.</p>}
           <ul aria-label="Services with an SLA" className="m-0 flex list-none flex-col gap-3 p-0">
             {[...services]
               .sort((a, b) => Number(!lasting(a)) - Number(!lasting(b)))
               .map((of) => (
-                <Row key={of.name} of={of} days={days} />
+                <Row key={of.name} of={of} days={days} times={times} />
               ))}
           </ul>
           {others.length > 0 && (
@@ -163,21 +167,30 @@ const how = ({ ended, seconds }: Outage) =>
   seconds === null ? "its end was not recorded" : `${long(seconds)}${ended ? "" : " so far"}`;
 
 /** One service's SLA and its outages, each. Nothing for what has none. */
-export function OneSla({ name, service }: { name: string; service: Service }) {
+export function OneSla({ name, service, services }: { name: string; service: Service; services: Service }) {
   const { it, problem } = useSlas(service);
+  const times = useTimes(services);
   if (!it) return problem ? <RefusedCallout problem={problem} /> : <p className="m-0 text-muted">Reading its SLA…</p>;
   const of = it.services.find((s) => s.name === name);
   if (!of || !tiers(of).length) return <p className="m-0">It has no SLA.</p>;
+  const timed = times.it?.get(of.repository);
   return (
     <div className="flex flex-col gap-3">
       {it.unanswered.length > 0 && <Unknown />}
-      <span>
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Answers of={of} />
       </span>
       {expected(of) && (
         <p className="m-0">
           <strong>{expected(of)}</strong>
         </p>
+      )}
+      {of.uptime?.recovery && (
+        <>
+          <Restoring of={of} times={times} />
+          {timed && <Timed of={timed} />}
+          <Untimed times={times} />
+        </>
       )}
       {promises(of).map((said) => (
         <p key={said} className="m-0">

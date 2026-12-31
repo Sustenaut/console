@@ -73,9 +73,11 @@ offers to try it now. "Never tried from here" is said only when the engine answe
 put there, only when that ended well; else the last one known to work. While the service is held at an
 earlier version it says so, and what deploying main again would bring. Both jobs are in "Bring it back".
 
-**An SLA here says how soon a failure is noticed.** `/health?tab=slas` shows that beside each
-service's recorded outages of the last 30 days, and never one as a share of the other: nobody has
-promised an uptime. Outages that are not known are said to be so, never to be none.
+**An SLA here says how soon a service is expected back.** `/health?tab=slas` shows that and how soon a
+failure is noticed, beside each service's recorded outages of the last 30 days, and never one as a share
+of the other: nobody has promised an uptime. Outages that are not known are said to be so, never to be
+none. What noticing leaves of the time is for restoring: the longest of the last goings back, or of the
+deploys where there was none, is held against it, from the engine's `times`.
 
 **No page waits for its service.** An area opens on its help and shows every tab at once; what they
 hold is read meanwhile (`useFresh`), with the last answer below until the new one comes and a line

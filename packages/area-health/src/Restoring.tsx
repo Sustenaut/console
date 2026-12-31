@@ -42,7 +42,7 @@ function said({ uptime }: Sla, times: Times | undefined): Said | undefined {
     `Of the ${long(restoring)} for restoring it, ${which} took ${long(seconds)}, on ${day(at)}`,
     waited >= WAITED && waited * 2 > seconds ? ` (${long(waited)} of that before it began to roll out).` : ".",
     left >= 60 ? ` That leaves ${long(left)} to notice the call and start it.` : " That leaves no time to start it.",
-    failed || (returns.longest ? "" : " There is no going back among its last deploys."),
+    failed || (returns.longest ? "" : " No going back among its last deploys was timed."),
   ].join("");
   return { text, little: left < restoring * ENOUGH };
 }

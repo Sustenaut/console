@@ -343,7 +343,7 @@ Feature: Health, inside the console
       Examples:
         | how                                       | deploys   | returns | said                                                | left                                                   | marks        |
         | goings back, though a deploy took longer  | 2, 9, 3   | 1, 2    | the longest of the last 2 goings back took 2 min, on | That leaves 8 min to notice the call and start it.     | does not say |
-        | no going back yet                         | 2, 4, 3   |         | the longest of the last 3 deploys took 4 min, on     | start it. There is no going back among its last deploys. | does not say |
+        | no going back yet                         | 2, 4, 3   |         | the longest of the last 3 deploys took 4 min, on     | start it. No going back among its last deploys was timed. | does not say |
         | less than half is left                    | 6         |         | the only deploy timed took 6 min, on                 | That leaves 4 min to notice the call and start it.     | says         |
         | nothing is left                           | 2, 12     |         | the longest of the last 2 deploys took 12 min, on    | That leaves no time to start it.                       | says         |
 
@@ -377,7 +377,7 @@ Feature: Health, inside the console
       And 0 deploys and <failed> goings back of notifier failed
       When they open "/health?tab=slas"
       Then the page says "<said>"
-      And the page does not say "There is no going back"
+      And the page does not say "No going back among"
 
       Examples:
         | how                 | deploys | returns | failed | said                                                                                             |

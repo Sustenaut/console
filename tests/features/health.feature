@@ -346,7 +346,7 @@ Feature: Health, inside the console
         | well deployed                    | eeeeeee                                    | Sell more                                        | known to work             |
         | being deployed                   | Being deployed since                       | The last version known to work                   | what runs is not known    |
         | badly deployed                   | did not end well, so what runs is not known | The last version known to work                  | is held                   |
-        | badly deployed, with none before | did not end well, so what runs is not known | No earlier version is known to work.            | is held                   |
+        | badly deployed, with none before | did not end well, so what runs is not known | There is no earlier version to go back to.            | is held                   |
         | held at an earlier version       | It is held at an earlier version, ddddddd  | Main has more than this version: 14 merges.      | what runs is not known    |
         | held, level with main            | It is held at an earlier version, ddddddd  | until someone deploys main again.                | Main has more             |
         | never deployed                   | No deploy of it is recorded yet.           | See its deploys on GitHub                        | what runs is not known    |

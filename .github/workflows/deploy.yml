@@ -14,6 +14,9 @@ on:
   # ready job also waits for the integrations check on that commit.
   workflow_run: { workflows: [ci], types: [completed], branches: [main] }
   workflow_dispatch:
+    inputs:
+      commit: { description: "Go back to this commit (all 40 characters), which ran before. Merges are not deployed from then on.", type: string, default: '' }
+      end_hold: { description: Deploy main again after going back, type: boolean, default: false }
 
 permissions:
   actions: read
@@ -27,6 +30,8 @@ jobs:
     with:
       image: ghcr.io/sustenaut/console
       deploys: k8s console DEPLOY_CONSOLE
+      commit: ${{ inputs.commit || '' }}
+      end-hold: ${{ inputs.end_hold || false }}
       # The image starts as its own user without node_modules, serves its page, says nobody is
       # signed in without the proxy's headers, and refuses to start without its settings.
       check: |

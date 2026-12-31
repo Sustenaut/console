@@ -102,7 +102,14 @@ three headers in front of it.
 
 `.github/workflows/deploy.yml` builds `ghcr.io/sustenaut/console` (public: no key in it) on each
 merge to main once CI has passed, and applies `k8s/` to namespace `console` on the Sustenaut k3s
-server once `DEPLOY_CONSOLE` is on. pubrules.json's `deploy` block lists what that waits for, and
+server once `DEPLOY_CONSOLE` is on.
+
+To go back to a version that ran before, start `deploy.yml` by hand with `commit`, all 40
+characters of it. Its image is kept, so nothing is built. The versions there are to go back
+to are the [deployments](https://github.com/Sustenaut/console/deployments/main) that succeeded. From
+then on merges are not deployed, until someone starts `deploy.yml` with `end_hold`.
+
+pubrules.json's `deploy` block lists what that waits for, and
 the deploy walk makes it:
 
 - the address, in Sustenaut/shared-infra's `pubrules.json` (hosting sites);

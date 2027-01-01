@@ -15,6 +15,8 @@ import type {
   Sla,
   Slack,
   Slas,
+  Times,
+  Took,
   Trend,
   Try,
 } from "../../packages/area-health/src/client";
@@ -41,6 +43,9 @@ type World = {
   noWalk?: number;
   /** What the engine says notifier runs; none when its deploys can't go back. */
   ran?: Runs | null;
+  /** How long notifier's deploys took, and what the engine refuses all times with. */
+  times?: Times | null;
+  noTimes?: number;
 };
 
 const [OWN, TRADED] = ["dana.access.token", "dana.for-observability"];
@@ -195,6 +200,13 @@ function engine(world: World, what: string): { status: number; body: unknown } {
   if (path === "/console/operations") return { status: 200, body: { format: "operations/1", operations: world.runs } };
   if (world.no && !(path.startsWith("/console/services/") && world.no.status !== 403))
     return { status: world.no.status, body: { refused: world.no.refused } };
+  if (path === "/console/services")
+    return world.noTimes
+      ? { status: world.noTimes, body: { refused: "no" } }
+      : {
+          status: 200,
+          body: { services: [{ repository: at("notifier"), times: world.times }, { repository: at("auth") }] },
+        };
   if (path === "/console/jobs") return { status: 200, body: { jobs: JOBS, problem: "" } };
   if (path === `/console/services/${at("notifier")}`)
     return world.noWalk
@@ -352,6 +364,35 @@ When("that job ends", (world: World) => {
   world.ran = RAN["held at an earlier version"];
   world.runs = [healed(BACK)];
 });
+const took = (minutes: string): Took => {
+  const each = minutes
+    .split(", ")
+    .filter(Boolean)
+    .map((m) => Number(m) * 60)
+    .sort((a, b) => a - b);
+  const longest = each.length ? { at: ago(90), seconds: each[each.length - 1], waited: 30 } : null;
+  return { count: each.length, failed: 0, median: each[Math.floor(each.length / 2)] ?? null, longest };
+};
+Given(
+  "notifier's deploys took {string} and its goings back {string} minutes",
+  (world: World, deploys: string, returns: string) => {
+    world.times = { deploys: took(deploys), returns: took(returns) };
+  },
+);
+Given(
+  "notifier's longest deploy took {int} minutes, {int} of them before it began",
+  (world: World, minutes: number, waited: number) => {
+    world.times = { deploys: took(`${minutes}`), returns: took("") };
+    world.times.deploys.longest!.waited = waited * 60;
+  },
+);
+Given("{int} deploy(s) and {int} goings back of notifier failed", (world: World, deploys: number, returns: number) => {
+  world.times!.deploys.failed = deploys;
+  world.times!.returns.failed = returns;
+});
+Given("the engine refuses the times with {int}", (world: World, status: number) => {
+  world.noTimes = status;
+});
 Given("nothing is wrong", (world: World) => {
   world.health.services = [];
 });
@@ -460,9 +501,8 @@ Given("notifier's outages were {string} minutes long", (world: World, minutes: s
     .map((m, i) => (m === "so far" ? outage(15) : outage(600 * (i + 1), Number(m))));
 });
 Given("nobody has said how soon notifier is expected back", (world: World) => {
-  const its = world.slas.services[2];
-  its.uptime!.recovery = null;
-  for (const o of its.outages!) o.back = null;
+  world.slas.services[2].uptime = { ...back, recovery: null };
+  for (const o of world.slas.services[2].outages!) o.back = null;
 });
 Given("notifier answers the probe though its outage lasts", (world: World) => {
   world.slas.services[2].answer = answer(true);

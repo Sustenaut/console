@@ -247,10 +247,10 @@ Feature: Health, inside the console
     Scenario: Each service, those that are down first
       When they open "/health?tab=slas"
       Then the SLAs are
-        | notifier | Down since     | Expected back within 20 min. 1 outage recorded in 30 days, of 30 min. Against the time: 1 took longer. When its site doesn't answer, that is noticed within 10 min. When app or e2e goes silent, that is noticed within 5 min. Nobody watches whether batch goes silent. |
-        | auth     | Answered       | Expected back within 20 min. 2 outages recorded in 30 days, 1 h 12 min together, the longest 40 min. Against the time: 2 took longer. When its site doesn't answer, that is noticed within 10 min. |
-        | data     | Did not answer | Expected back within 20 min. 1 outage recorded in 30 days, of 5 min. Against the time: 1 back in time. When its site doesn't answer, that is noticed within 10 min. |
-        | storage  | No outage now | Expected back within 20 min. No outage recorded in 30 days. When its site doesn't answer, that is noticed within 10 min. |
+        | notifier | Down since     | Expected back within 20 min. 1 outage recorded in 30 days, of 30 min. Against the time: 1 took longer. How long a deploy of it takes is not measured. When its site doesn't answer, that is noticed within 10 min. When app or e2e goes silent, that is noticed within 5 min. Nobody watches whether batch goes silent. |
+        | auth     | Answered       | Expected back within 20 min. 2 outages recorded in 30 days, 1 h 12 min together, the longest 40 min. Against the time: 2 took longer. How long a deploy of it takes is not measured. When its site doesn't answer, that is noticed within 10 min. |
+        | data     | Did not answer | Expected back within 20 min. 1 outage recorded in 30 days, of 5 min. Against the time: 1 back in time. How long a deploy of it takes is not measured. When its site doesn't answer, that is noticed within 10 min. |
+        | storage  | No outage now | Expected back within 20 min. No outage recorded in 30 days. How long a deploy of it takes is not measured. When its site doesn't answer, that is noticed within 10 min. |
         | worker   |                | When queue goes silent, that is noticed within 10 min. |
       And the page says "how soon a service is expected back"
       And the link "review" goes to "https://review.example.org/" in a new tab
@@ -330,6 +330,85 @@ Feature: Health, inside the console
       When they open "/health/notifier"
       Then the page says "Try again in a moment."
       And the page says "It does not answer"
+
+  Rule: What a deploy or a going back leaves of the time for restoring
+
+    Scenario Outline: The longest against the half that is for restoring: <how>
+      Given notifier's deploys took "<deploys>" and its goings back "<returns>" minutes
+      When they open "/health/notifier"
+      Then the page says "Of the 10 min for restoring it, <said>"
+      And the page says "<left>"
+      And the page <marks> "Little time left"
+
+      Examples:
+        | how                                       | deploys   | returns | said                                                | left                                                   | marks        |
+        | goings back, though a deploy took longer  | 2, 9, 3   | 1, 2    | the longest of the last 2 goings back took 2 min, on | That leaves 8 min to notice the call and start it.     | does not say |
+        | no going back yet                         | 2, 4, 3   |         | the longest of the last 3 deploys took 4 min, on     | start it. No going back among its last deploys was timed. | does not say |
+        | less than half is left                    | 6         |         | the only deploy timed took 6 min, on                 | That leaves 4 min to notice the call and start it.     | says         |
+        | nothing is left                           | 2, 12     |         | the longest of the last 2 deploys took 12 min, on    | That leaves no time to start it.                       | says         |
+
+    Scenario Outline: A wait is said where it is most of it, and long enough to matter
+      Given notifier's longest deploy took <n> minutes, <waited> of them before it began
+      When they open "/health/notifier"
+      Then the page says "took <n> min"
+      And the page <says> "(<waited> min of that before it began to roll out)"
+
+      Examples:
+        | n  | waited | says         |
+        | 12 | 8      | says         |
+        | 12 | 5      | does not say |
+        | 1  | 1      | does not say |
+
+    Scenario: A service's page says how many were timed, and what is in no number
+      Given notifier's deploys took "2, 4, 3" and its goings back "1" minutes
+      And 1 deploy and 2 goings back of notifier failed
+      When they open "/health/notifier"
+      Then the page says "Timed: 3 deploys, half of them within 3 min; 1 deploy that failed; 1 going back; 2 goings back that failed."
+      And the page says "A mended version needs its tests and a merge first"
+
+    Scenario: The tab has the line for each service
+      Given notifier's deploys took "2, 4, 3" and its goings back "" minutes
+      When they open "/health?tab=slas"
+      Then the page says "the longest of the last 3 deploys took 4 min"
+      And the page says "How long a deploy of it takes is not measured."
+
+    Scenario Outline: A going back that failed is said on the tab too: <how>
+      Given notifier's deploys took "<deploys>" and its goings back "<returns>" minutes
+      And 0 deploys and <failed> goings back of notifier failed
+      When they open "/health?tab=slas"
+      Then the page says "<said>"
+      And the page does not say "No going back among"
+
+      Examples:
+        | how                 | deploys | returns | failed | said                                                                                             |
+        | the only one        | 2, 4    |         | 1      | to notice the call and start it. A going back among its last deploys failed.                     |
+        | beside one that did | 2, 4    | 1       | 2      | to notice the call and start it. 2 goings back among its last deploys failed.                    |
+        | and no deploy timed |         |         | 1      | None of its last deploys was timed. A going back among its last deploys failed.                  |
+
+    Scenario: None was timed
+      Given notifier's deploys took "" and its goings back "" minutes
+      When they open "/health/notifier"
+      Then the page says "None of its last deploys was timed."
+      And the page does not say "Timed:"
+
+    Scenario: No line where nobody has said how soon it is expected back
+      Given notifier's deploys took "2" and its goings back "" minutes
+      And nobody has said how soon notifier is expected back
+      When they open "/health/notifier"
+      Then the page says "Tier: "
+      And the page does not say "for restoring it"
+
+    Scenario Outline: The engine answers <status>: the rest stands, and no time is made up
+      Given the engine refuses the times with <status>
+      When they open "/health?tab=slas"
+      Then the page says "<said>"
+      And the page says "Expected back within 20 min."
+      And the page does not say "not measured"
+
+      Examples:
+        | status | said                                                                     |
+        | 403    | Your role doesn't show how long deploys take.                            |
+        | 503    | The engine doesn't answer now, so how long deploys take isn't known.     |
 
   Rule: What it runs, by the deploys recorded on GitHub
 

@@ -213,7 +213,7 @@ export function OneService({
             )}
             {found.service && (
               <Panel title="Its SLA">
-                <OneSla name={name} service={service} />
+                <OneSla name={name} service={service} services={services} />
               </Panel>
             )}
             <Panel title="What happened">

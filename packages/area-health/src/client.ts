@@ -181,6 +181,28 @@ export const runsOf =
   (repository: string) =>
     get<{ runs?: Runs | null }>(`/${named(repository)}`);
 
+/** How long the newest ten of its deploys took, or of its goings back, in seconds. */
+export type Took = {
+  count: number;
+  /** How many failed among them; they are in no other number. */
+  failed: number;
+  median: number | null;
+  longest: {
+    at: string;
+    seconds: number;
+    /** How much of it went by before the first unit began to roll out. */
+    waited: number;
+  } | null;
+};
+export type Times = { deploys: Took; returns: Took };
+/** The times of each repository whose deploys say them, from the engine's own /console/services. */
+export const timesOf =
+  ({ get }: Service) =>
+  () =>
+    get<{ services: { repository: string; times?: Times | null }[] }>("").then(
+      ({ services }) => new Map(services.flatMap(({ repository, times }) => (times ? [[repository, times]] : []))),
+    );
+
 /** What a job is called on the page of the one service it is for. */
 const CALLED: Record<string, string> = { "needs.check": "Check its needs", "needs.heal": "Heal what is missing" };
 

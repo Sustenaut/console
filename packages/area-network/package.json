@@ -1,0 +1,16 @@
+{
+  "name": "@console/area-network",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@console/contract": "0.0.0",
+    "@sustenaut/pgraph": "github:Sustenaut/pgraph#b98d2053fa6b816004c172bdb1560bd977cce057"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./app": "./src/app.tsx"
+  }
+}

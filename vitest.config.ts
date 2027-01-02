@@ -22,15 +22,16 @@ export default defineConfig({
       "tests/steps/pass.steps.ts",
       "tests/steps/trade.steps.ts",
       "tests/steps/health.steps.tsx",
+      "tests/steps/network.steps.tsx",
     ],
-    server: { deps: { inline: ["quickpickle", "@sustenaut/ui"] } },
+    server: { deps: { inline: ["quickpickle", "@sustenaut/ui", "@sustenaut/pgraph"] } },
     coverage: {
       provider: "v8",
       include: [
         "app/src/**/*.{ts,tsx}",
         "server/src/**/*.ts",
         "packages/*/src/**/*.ts",
-        "packages/{contract,jobs,area-jobs,area-services,area-approvals,area-releases,area-repositories,area-health}/src/*.tsx",
+        "packages/{contract,jobs,area-jobs,area-services,area-approvals,area-releases,area-repositories,area-health,area-network}/src/*.tsx",
       ],
       // The two entry points: the image's check in deploy.yml starts the built ones.
       exclude: ["app/src/main.tsx", "server/src/main.ts"],

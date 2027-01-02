@@ -7,3 +7,41 @@
 
 @source ".";
 @source "../../packages";
+
+/* pgraph's network (packages/area-network): its side panel is built as DOM with these classes, and
+   its drawing lays each node's icon over the canvas. */
+@layer components {
+  .pg-panel h2 {
+    @apply m-0 text-lg;
+  }
+  .pg-panel h3 {
+    @apply m-0 mt-3 text-sm;
+  }
+  .pg-chips {
+    @apply m-0 flex flex-wrap gap-1;
+  }
+  .pg-chip {
+    @apply rounded-control border border-rule px-2 text-xs text-muted;
+  }
+  .pg-summary,
+  .pg-open {
+    @apply m-0;
+  }
+  .pg-open a,
+  .pg-section a {
+    @apply text-link underline;
+  }
+  .pg-section ul,
+  .pg-links {
+    @apply m-0 list-none p-0;
+  }
+  .pg-links button {
+    @apply cursor-pointer border-0 bg-transparent p-0 text-left text-link;
+  }
+  .pg-note {
+    @apply text-muted;
+  }
+  .pg-faded {
+    @apply opacity-25;
+  }
+}

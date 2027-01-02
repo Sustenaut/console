@@ -17,13 +17,16 @@ await Promise.all([
   }),
   build({
     ...shared,
-    entryPoints: ["app/src/main.tsx"],
+    // What an area loads only when it needs it (the Network's drawing) is a file of its own.
+    entryPoints: { app: "app/src/main.tsx" },
+    splitting: true,
+    chunkNames: "chunks/[name]-[hash]",
     platform: "browser",
     target: "es2022",
     minify: true,
     jsx: "automatic",
     define: { "process.env.NODE_ENV": '"production"' },
-    outfile: "dist/public/app.js",
+    outdir: "dist/public",
   }),
   build({
     ...shared,

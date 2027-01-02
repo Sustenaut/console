@@ -12,7 +12,7 @@ const MINUTE = 60_000;
 /** The jobs that change what is said here. */
 const DEPLOYS = new Set(["repository.go-back", "repository.deploy-main", "repository.deploy-again"]);
 
-const named = ({ commit, image }: Version) => `${commit.slice(0, 7)}${image && ` (image ${image})`}`;
+const named = ({ commit, image }: Version) => `${commit.slice(0, 7)}${image ? ` (image ${image})` : ""}`;
 
 function Said({ of: { commit, subject, image }, repository }: { of: Version; repository: string }) {
   return (

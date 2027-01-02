@@ -161,7 +161,7 @@ export const backupsOf =
     );
 
 /** A commit that was deployed, and when; and the start of its image's digest where that commit ran more than one. */
-export type Version = { commit: string; subject: string; at: string; image: string };
+export type Version = { commit: string; subject: string; at: string; image?: string };
 /** What a repository's units run, as its deploys are recorded on GitHub. */
 export type Runs = {
   /** What the newest deploy put there; none before the first. */

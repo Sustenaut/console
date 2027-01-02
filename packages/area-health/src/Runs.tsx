@@ -12,10 +12,13 @@ const MINUTE = 60_000;
 /** The jobs that change what is said here. */
 const DEPLOYS = new Set(["repository.go-back", "repository.deploy-main", "repository.deploy-again"]);
 
-function Said({ of: { commit, subject }, repository }: { of: Version; repository: string }) {
+const named = ({ commit, image }: Version) => `${commit.slice(0, 7)}${image ? ` (image ${image})` : ""}`;
+
+function Said({ of: { commit, subject, image }, repository }: { of: Version; repository: string }) {
   return (
     <>
       <OutLink href={`https://github.com/${repository}/commit/${commit}`}>{commit.slice(0, 7)}</OutLink> {subject}
+      {image && ` (image ${image})`}
     </>
   );
 }
@@ -32,7 +35,7 @@ function Now({ of: { now, state, last, held, brings }, repository }: { of: Runs;
             brings && `Main has more than this version: ${brings}.`,
           ].filter(Boolean)}
         >
-          {`It is held at an earlier version, ${held.commit.slice(0, 7)}, since ${day(held.at)}.`}
+          {`It is held at an earlier version, ${named(held)}, since ${day(held.at)}.`}
         </Callout>
       )}
       {state === "done" ? (
@@ -48,7 +51,7 @@ function Now({ of: { now, state, last, held, brings }, repository }: { of: Runs;
             </p>
           ) : (
             <Callout tone="danger">
-              {`The deploy of ${now.commit.slice(0, 7)} on ${day(now.at)} did not end well, so what runs is not known.`}
+              {`The deploy of ${named(now)} on ${day(now.at)} did not end well, so what runs is not known.`}
             </Callout>
           )}
           <p className="m-0">

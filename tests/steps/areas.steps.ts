@@ -53,7 +53,7 @@ When("the areas are checked", (world: World) => {
   world.found = problems(world.areas!);
 });
 const look = (world: World, roles: string, actions: Action[]) => {
-  world.offered = offered([area("odd", actions)], { email: "", permissions: names(roles), sites: world.sites });
+  world.offered = offered([area("odd", actions)], { name: "", permissions: names(roles), sites: world.sites });
 };
 When("a person holding {string} looks for an action on {string}", (world: World, roles: string, site: string) =>
   look(world, roles, [action("odd.open", [], site)]),
@@ -74,7 +74,7 @@ Then("they are offered {string}", (world: World, ids: string) => {
   expect(world.offered!.flatMap((a) => a.actions.map((x) => x.id))).toEqual(names(ids));
 });
 When("a person looks for the area {string}", (world: World, key: string) => {
-  const all = offered(areas, { email: "", permissions: [], sites: world.sites });
+  const all = offered(areas, { name: "", permissions: [], sites: world.sites });
   world.offered = all.filter((a) => a.key === key);
 });
 Then("its actions are inside the console", (world: World) => {
@@ -103,7 +103,7 @@ const crossings = (world: World, name: string, allowed: string[]) =>
     .filter(([, from]) => !allowed.includes(from) && !(from.startsWith("./") && !from.includes("..")))
     .map(([file, from]) => `${name}/src/${file} imports ${from}`);
 When("the packages' imports are read", (world: World) => {
-  const read = new Map([...packages, "contract", "jobs"].map((p) => [p, importsOf(p)]));
+  const read = new Map([...packages, "contract", "frame", "jobs"].map((p) => [p, importsOf(p)]));
   world.imports = (name) => read.get(name)!;
 });
 Then("every area package imports only {string}", (world: World, allowed: string) => {

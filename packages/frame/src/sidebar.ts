@@ -1,7 +1,8 @@
-// How the person left the sidebar, kept in their browser: the console's server keeps nothing.
+// How the person left the sidebar, kept in their browser: the server keeps nothing.
 import type { SidebarMode } from "@sustenaut/ui";
 import { useState } from "react";
 
+// Named for the app this began in; every app has an address, and so a storage, of its own.
 const KEY = "console.sidebar";
 const phone = () => window.matchMedia?.("(max-width: 639px)").matches ?? false;
 

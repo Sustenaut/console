@@ -47,7 +47,7 @@ Then("the answer is {int}", (world: World, status: number) => {
   expect(world.answer.status).toBe(status);
 });
 Then("it says the person is {string} with {string}", (world: World, email: string, roles: string) => {
-  expect(JSON.parse(world.answer.body)).toEqual({ email, permissions: names(roles), sites: {} });
+  expect(JSON.parse(world.answer.body)).toEqual({ name: email, permissions: names(roles), sites: {} });
 });
 Then("its {string} holds {string}", (world: World, header: string, text: string) => {
   expect(world.answer.headers[header]).toContain(text);

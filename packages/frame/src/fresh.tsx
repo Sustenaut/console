@@ -1,16 +1,16 @@
 // What was read before is shown at once, while it is read again: a page never waits for its service
-// when it has something to show, and says how old that is. It is kept by the console's page alone,
+// when it has something to show, and says how old that is. It is kept by the app's page alone,
 // never in the browser's storage: it may name people, and must be gone when the page is.
 import { Button, Callout } from "@sustenaut/ui";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Refused, type Service } from "./app";
+import { Refused, type Asks } from "./app";
 
 /** `turn` counts the reads as they were asked: a late answer never replaces a newer one. */
 type Got<T> = { it: T; at: Date; turn: number };
 let turns = 0;
-/** What was read, for as long as the console keeps the service. */
-const kept = new WeakMap<Service, Map<string, Got<unknown>>>();
-function keptFor(service: Service) {
+/** What was read, for as long as the app keeps what it asks. */
+const kept = new WeakMap<Asks, Map<string, Got<unknown>>>();
+function keptFor(service: Asks) {
   if (!kept.has(service)) kept.set(service, new Map());
   return kept.get(service)!;
 }
@@ -35,7 +35,7 @@ export type Fresh<T> = {
  *  for another key arrives, the one before it stays. `next` says, for an answer that will move, how
  *  long until the next look, in milliseconds; nobody looks while the page is hidden. */
 export function useFresh<T>(
-  service: Service,
+  service: Asks,
   key: string,
   ask: () => Promise<T>,
   next?: (it: T) => number | undefined,

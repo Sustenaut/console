@@ -1,17 +1,18 @@
-// Light or dark. The console follows the device until the person says otherwise with the switch
-// beside the bell; that is kept in their browser, as the console's server keeps nothing. The
-// colours are the theme's own: scripts/build.mjs writes them for `data-theme`.
+// Light or dark. The app follows the device until the person says otherwise with the switch
+// beside the bell; that is kept in their browser, as the server keeps nothing. The
+// colours are the theme's own: the app's build writes them for `data-theme`.
 import { useSyncExternalStore } from "react";
 
 export type Theme = "light" | "dark";
 
+// Named for the app this began in, as in sidebar.ts.
 const KEY = "console.theme";
 const CHANGED = "console:theme";
 const device = () => window.matchMedia?.("(prefers-color-scheme: dark)");
 const devices = (): Theme => (device()?.matches ? "dark" : "light");
 const chosen = () => document.documentElement.dataset.theme as Theme | undefined;
 
-/** Before the page is first drawn (early.ts), so it never shows in the other one first. */
+/** For a script of its own in the page's head, before anything is drawn, so it never shows in the other one first. */
 export function applyKept(): void {
   try {
     const kept = localStorage.getItem(KEY);

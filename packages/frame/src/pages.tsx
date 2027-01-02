@@ -1,14 +1,14 @@
-// The console's own pages: the landing page and one page for each area.
-import type { OfferedAction, OfferedArea, Running } from "@console/contract";
+// The frame's own pages: the landing page and one page for each area.
 import { LinkCard, OutLink, PageHeading } from "@sustenaut/ui";
 import type { ReactNode } from "react";
-import { RunningWork } from "./work";
+import type { OfferedAction, OfferedArea } from "./index";
+import { begun } from "./words";
 
 const focus = "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent";
 const panel = "rounded-panel border border-rule bg-surface";
 
-/** An action's link: one of today's sites opens beside the console, which stays where it is; a page
- *  of the console's own takes its place. */
+/** An action's link: another site opens beside the app, which stays where it is; a page of the app's
+ *  own takes its place. */
 function ActionLink({ action, children }: { action: OfferedAction; children: string }) {
   if (!action.inside)
     return (
@@ -23,14 +23,16 @@ function ActionLink({ action, children }: { action: OfferedAction; children: str
   );
 }
 
-/** What can need a person but that the console can't read yet, each with where to look. Never
- *  "nothing needs you": the console does not know. */
-export function ToLookAt({ areas }: { areas: OfferedArea[] }) {
+type Shown = { areas: Pick<OfferedArea, "watch">[]; called: string };
+
+/** What can need a person but that the app can't read yet, each with where to look. Never "nothing
+ *  needs you": the app does not know. */
+export function ToLookAt({ areas, called }: Shown) {
   const watched = areas.flatMap((a) => (a.watch ? [a.watch] : []));
   if (watched.length === 0) return <p className="m-0 text-muted">No page of yours has anything that waits for you.</p>;
   return (
     <>
-      <p className="m-0 text-muted">The console can't read these yet, so look at each one:</p>
+      <p className="m-0 text-muted">{begun(called)} can't read these yet, so look at each one:</p>
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {watched.map((w) => (
           <li key={w.action.id}>
@@ -42,7 +44,8 @@ export function ToLookAt({ areas }: { areas: OfferedArea[] }) {
   );
 }
 
-export function Landing({ areas, running }: { areas: OfferedArea[]; running?: Running }) {
+/** `children` is what the app adds between what may need the person and the areas. */
+export function Landing({ areas, called, children }: { areas: OfferedArea[]; called: string; children?: ReactNode }) {
   return (
     <>
       <h1 className="m-0 font-display text-3xl font-extrabold">What do you want to do?</h1>
@@ -51,10 +54,10 @@ export function Landing({ areas, running }: { areas: OfferedArea[]; running?: Ru
           <h2 id="needs" className="m-0 font-display text-xl font-extrabold">
             What may need you
           </h2>
-          <ToLookAt areas={areas} />
+          <ToLookAt areas={areas} called={called} />
         </section>
       )}
-      <RunningWork running={running} />
+      {children}
       <section
         aria-label="Areas and actions"
         className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-4"
@@ -81,8 +84,8 @@ export function Landing({ areas, running }: { areas: OfferedArea[]; running?: Ru
   );
 }
 
-/** An area drawn by its own app: the console gives the heading, the app everything under it. */
-export function AppPage({ title, about, children }: { title: string; about?: ReactNode; children: ReactNode }) {
+/** A page of an area's own: the frame gives the heading, the area everything under it. */
+export function OwnPage({ title, about, children }: { title: string; about?: ReactNode; children: ReactNode }) {
   return (
     <>
       <PageHeading title={title} lede={about} />
@@ -91,7 +94,8 @@ export function AppPage({ title, about, children }: { title: string; about?: Rea
   );
 }
 
-export function AreaPage({ area, running }: { area: OfferedArea; running?: Running }) {
+/** An area without pages of its own: what can be done there. `children` is what the app adds below. */
+export function AreaPage({ area, children }: { area: OfferedArea; children?: ReactNode }) {
   return (
     <>
       <PageHeading title={area.label} lede={area.about} />
@@ -108,7 +112,7 @@ export function AreaPage({ area, running }: { area: OfferedArea; running?: Runni
           </li>
         ))}
       </ul>
-      <RunningWork running={running} area={area.key} />
+      {children}
     </>
   );
 }

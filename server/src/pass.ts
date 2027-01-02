@@ -2,15 +2,15 @@
 // there, with the signed-in person's token or one traded for it (trade.ts). The service decides what
 // the person may see and do.
 import type { Area } from "@console/contract";
-import type { IncomingMessage } from "node:http";
+import { refused, signedOut, type Asked, type Handler, type Reply } from "@sustenaut/frame/server";
 import type { Config } from "./config";
+import { SignedOut, type Trade } from "./trade";
 import { whole } from "./whole";
 
 const TIMEOUT = 30_000; // a change opens a pull request before it answers
-const MOST_ASKED = 16_384; // bytes, as the engine itself takes
 
-export type Passed = { status: number; body: string };
-export const refused = (status: number, why: string): Passed => ({ status, body: JSON.stringify({ refused: why }) });
+/** What the console's server keeps of a person: their own token, "" without one. */
+export type Token = { token: string };
 
 /** Where an area's paths begin at its service, and the scope of the token that one takes, when it is
  *  not the person's own. */
@@ -26,23 +26,6 @@ export function routes(areas: Area[], { services, traded }: Pick<Config, "servic
       return Object.hasOwn(services, service) ? [[key, { base: `${services[service]}/console/${key}`, most }]] : [];
     }),
   );
-}
-
-/** The sign-in is a cookie, which a browser sends along whatever page asks: so what changes
- *  something must come from the console's own page, which the browser itself says in Origin. The
- *  engine leans on this: its /console/ paths take the token alone, and no token of a form. */
-function fromHere({ headers: { origin = "", host } }: IncomingMessage): boolean {
-  return URL.canParse(origin) && new URL(origin).host === host;
-}
-
-async function asked(req: IncomingMessage): Promise<string | undefined> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size <= MOST_ASKED) chunks.push(chunk); // the rest is read and dropped, so the answer arrives
-  }
-  return size > MOST_ASKED ? undefined : Buffer.concat(chunks).toString("utf8");
 }
 
 /** The address below `base` that `rest` (a path and query) names, or undefined when it names none.
@@ -64,33 +47,40 @@ function below(base: string, rest: string): string | undefined {
 }
 
 /** The answer of the service whose paths begin at `base` to `rest`, the path and query below it. */
-export async function pass(
-  req: IncomingMessage,
-  base: string,
-  rest: string,
-  token: string,
-  most?: number,
-): Promise<Passed> {
+async function pass(base: string, rest: string, token: string, body?: string, most?: number): Promise<Reply> {
   const to = below(base, rest);
   if (!to) return refused(404, "There is no such page");
+  const method = body === undefined ? "GET" : "POST";
   const headers: Record<string, string> = { accept: "application/json", authorization: `Bearer ${token}` };
-  let body: string | undefined;
-  if (req.method === "POST") {
-    if (!fromHere(req)) return refused(403, "This was not asked from the console's own page");
-    if (!req.headers["content-type"]?.startsWith("application/json")) return refused(415, "Only JSON is taken");
-    body = await asked(req);
-    if (body === undefined) return refused(413, "That is too much text at once");
-    headers["content-type"] = "application/json";
-  } else if (req.method !== "GET") return refused(405, "Only GET and POST are taken");
+  if (body !== undefined) headers["content-type"] = "application/json";
   try {
     const signal = AbortSignal.timeout(TIMEOUT);
-    const answer = await fetch(to, { method: req.method, headers, body, redirect: "error", signal });
+    const answer = await fetch(to, { method, headers, body, redirect: "error", signal });
     const text = await whole(answer, most);
     JSON.parse(text); // only JSON goes on to the page
     return { status: answer.status, body: text };
   } catch (e) {
-    console.error(`console: ${req.method} ${new URL(base).pathname}: no sound answer (${(e as Error).message})`);
+    console.error(`console: ${method} ${new URL(base).pathname}: no sound answer (${(e as Error).message})`);
     const started = body === undefined ? "" : " What you asked for may have started: load the page again to see.";
     return refused(502, `The service did not answer as it should.${started}`);
   }
+}
+
+/** What the area at `route` asks, passed on. The frame has found it sound: the engine leans on
+ *  that, as its /console/ paths take the token alone, and no token of a form. */
+export function passing({ base, scope, most }: Route, trade?: Trade): Handler<Token> {
+  const on = async ({ rest, person, body }: Asked<Token>): Promise<Reply> => {
+    const { token } = person.kept;
+    if (!token) return signedOut;
+    let its = token;
+    try {
+      if (scope) its = await trade!(token, scope);
+    } catch (e) {
+      if (e instanceof SignedOut) return signedOut;
+      console.error(`console: no ${scope} token (${(e as Error).message})`);
+      return refused(502, "The sign-in service did not answer as it should.");
+    }
+    return pass(base, rest, its, body, most);
+  };
+  return { get: on, post: on };
 }

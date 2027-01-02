@@ -18,7 +18,7 @@ Feature: Area packages, each on its own
       | "health" watches "health.gone", which is no action of its own |
       | Two areas have the key "health"                        |
       | Two actions have the id "health.look"                  |
-      | The action "team.look" is on no site, so it must be on a page of its own area, which needs a service |
+      | "team" has pages of its own in the console, so it needs a service |
 
   Scenario: An instance without a site has none of its actions
     Given the instance has the sites "engine"
@@ -47,9 +47,10 @@ Feature: Area packages, each on its own
     When a person holding "" looks for an action for the roles "a, b, c"
     Then it is blocked, saying "Needs the role a, b or c"
 
-  Scenario: An area reaches the contract, the jobs and nothing else of the console
+  Scenario: An area reaches the contract, the jobs and nothing else of the console, and the frame nothing of it
     When the packages' imports are read
     Then every area package imports only "@console/contract, @console/contract/fresh, @console/jobs, @sustenaut/pgraph, @sustenaut/pgraph/draw, @sustenaut/ui, react"
     And the jobs package imports only "@console/contract, @console/contract/fresh, @sustenaut/ui, react"
-    And the contract package imports only "@sustenaut/ui, react"
+    And the contract package imports only "@sustenaut/frame, @sustenaut/frame/fresh"
+    And the frame package imports only "@sustenaut/ui, react, node:crypto, node:fs, node:http, node:path"
     And every area package is in the console

@@ -22,7 +22,7 @@ function person(req: IncomingMessage): Person<Token> | undefined {
     .map((p) => p.trim())
     .filter(Boolean);
   return {
-    shown: { name, permissions: [...new Set(permissions)].sort() },
+    shown: { name, permissions: [...new Set(permissions)].sort((a, b) => a.localeCompare(b)) },
     kept: { token: header("x-forwarded-access-token") },
   };
 }

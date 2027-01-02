@@ -337,8 +337,8 @@ Given("the run that tries notifier's backup", (world: World) => {
   world.runs = [healed({ ...run, state: "running", step: "Restoring", ended_at: null })];
 });
 const [NEW, OLD] = [
-  { commit: "eeeeeee111", subject: "Sell more", at: ago(50) },
-  { commit: "ddddddd222", subject: "Paint it", at: ago(20) },
+  { commit: "eeeeeee111", subject: "Sell more", at: ago(50), image: "" },
+  { commit: "ddddddd222", subject: "Paint it", at: ago(20), image: "" },
 ];
 const ran = (more: Partial<Runs>): Runs => ({ now: NEW, state: "done", last: NEW, held: null, brings: "", ...more });
 const RAN: Record<string, Runs> = {
@@ -347,6 +347,11 @@ const RAN: Record<string, Runs> = {
   "badly deployed": ran({ state: "failed", last: OLD }),
   "badly deployed, with none before": ran({ state: "failed", last: null }),
   "held at an earlier version": ran({ now: OLD, last: OLD, held: OLD, brings: "14 merges" }),
+  "held at the image before a patch": ran({
+    now: { ...NEW, image: "1a2b3c4" },
+    last: NEW,
+    held: { ...NEW, image: "1a2b3c4" },
+  }),
   "held, level with main": ran({ now: OLD, last: OLD, held: OLD }),
   "never deployed": ran({ now: null, state: "", last: null }),
 };

@@ -428,6 +428,7 @@ Feature: Health, inside the console
         | badly deployed, with none before | did not end well, so what runs is not known | There is no earlier version to go back to.            | is held                   |
         | held at an earlier version       | It is held at an earlier version, ddddddd  | Main has more than this version: 14 merges.      | what runs is not known    |
         | held, level with main            | It is held at an earlier version, ddddddd  | until someone deploys main again.                | Main has more             |
+        | held at the image before a patch | It is held at an earlier version, eeeeeee (image 1a2b3c4) | Sell more (image 1a2b3c4)         | Main has more             |
         | never deployed                   | No deploy of it is recorded yet.           | See its deploys on GitHub                        | what runs is not known    |
 
     Scenario: Going back is seen as its run ends

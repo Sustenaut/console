@@ -8,6 +8,24 @@ type Drawing = import("@sustenaut/pgraph/draw").Drawing;
 
 const colour = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim();
 
+/** Changes each time the page's colours may have: the dark mode switch sets `data-theme` on the
+ *  page, and the device's own setting counts until it is pressed. */
+function useTheme() {
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    const again = () => setTurn((n) => n + 1);
+    const watch = new MutationObserver(again);
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    const device = globalThis.matchMedia?.("(prefers-color-scheme: dark)");
+    device?.addEventListener("change", again);
+    return () => {
+      watch.disconnect();
+      device?.removeEventListener("change", again);
+    };
+  }, []);
+  return turn;
+}
+
 export function Picture({
   g,
   kinds,
@@ -30,6 +48,8 @@ export function Picture({
   const drawing = useRef<Drawing | null>(null);
   const [problem, setProblem] = useState<string>();
   const look = useMemo(() => styles(g, kinds, v), [g, kinds, v]);
+  // The names are drawn in the page's ink, so a change of theme draws the picture again.
+  const theme = useTheme();
   // The handlers change with each address; the drawing keeps calling the latest.
   const latest = useRef({ onPick, onOpen, selected });
   latest.current = { onPick, onOpen, selected };
@@ -59,7 +79,7 @@ export function Picture({
       drawing.current?.kill();
       drawing.current = null;
     };
-  }, [v, name, look]);
+  }, [v, name, look, theme]);
 
   useEffect(() => drawing.current?.select(selected), [selected]);
 

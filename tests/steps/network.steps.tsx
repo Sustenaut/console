@@ -13,12 +13,13 @@ const picture = vi.hoisted(() => ({
   view: undefined as View | undefined,
   placed: undefined as Placed | undefined,
   selected: null as string | null,
+  draws: 0,
   handlers: {} as Record<string, (key: string | null) => void>,
 }));
 vi.mock("@sustenaut/pgraph/draw", () => ({
   draw: (_canvas: HTMLElement, _icons: HTMLElement, v: View, placed: Placed): Drawing => {
     if (picture.fail) throw new Error("no WebGL");
-    Object.assign(picture, { view: v, placed, selected: null, handlers: {} });
+    Object.assign(picture, { view: v, placed, selected: null, handlers: {}, draws: picture.draws + 1 });
     return {
       select: (key) => void (picture.selected = key),
       focus: () => undefined,
@@ -55,7 +56,7 @@ const KINDS = {
 };
 
 Given("the engine has the graph of alpha and beta", async (world: World) => {
-  Object.assign(picture, { fail: false, view: undefined });
+  Object.assign(picture, { fail: false, view: undefined, draws: 0 });
   world.refused = undefined;
   world.graph = {
     format: 1,
@@ -141,4 +142,7 @@ Then("the picture marks {string}", (_: World, label: string) =>
 );
 Then("the picture is drawn {string}", (_: World, name: string) =>
   waitFor(() => expect(picture.placed).toEqual(layout(name as LayoutName, picture.view!))),
+);
+Then("the picture is drawn {int} time(s)", (_: World, times: number) =>
+  waitFor(() => expect(picture.draws).toBe(times)),
 );

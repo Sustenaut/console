@@ -92,6 +92,19 @@ Feature: The network of our code, inside the console
       Then the address is "/network?layout=radial"
       And the picture is drawn "radial"
 
+    Scenario: The names are drawn again in the ink of the theme chosen
+      When they open "/network"
+      Then the picture is drawn 1 time
+      When they press the dark mode switch
+      Then the picture is drawn 2 times
+
+    Scenario: The names are drawn again when the device changes its theme
+      Given their device is dark
+      When they open "/network"
+      Then the picture is drawn 1 time
+      When their device turns light
+      Then the picture is drawn 2 times
+
     Scenario: Without WebGL, the list still shows the network
       Given the browser can't draw the picture
       When they open "/network"

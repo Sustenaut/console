@@ -1,7 +1,8 @@
 // The network inside the console: pgraph over the code level the engine reads from cubletgraph-data.
 // /network is the top; ?centre=ID shows what is inside one node, and &mode=around what it is linked to.
 // The picture and the list below it show the same nodes, so the list answers where a picture can't.
-import { Refused, type AreaApp, type AreaProps } from "@console/contract";
+import { type AreaApp, type AreaProps } from "@console/contract";
+import { Reading, useFresh } from "@console/contract/fresh";
 import { Button, Callout, Field, inputClass } from "@sustenaut/ui";
 import {
   hasInside,
@@ -17,8 +18,11 @@ import {
 } from "@sustenaut/pgraph";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { read, write, type Shown } from "./address";
-import { clientOf } from "./client";
+import { clientOf, type Code } from "./client";
 import { Picture } from "./Picture";
+
+/** The button of the view shown stands out, not only to a screen reader. */
+const PRESSED = "aria-pressed:border-accent aria-pressed:bg-accent-soft";
 
 /** How many links away from the centre the Connections view reaches. */
 const REACH = 2;
@@ -27,28 +31,34 @@ type Loaded = { g: PGraph; kinds: Kinds; commit: string };
 
 function Page({ query, onQuery, onGo, service }: AreaProps) {
   const client = useMemo(() => clientOf(service), [service]);
-  const [found, setFound] = useState<{ it: Loaded } | { problem: string }>();
-  useEffect(() => {
-    let live = true;
-    client.code().then(
-      ({ graph, kinds, commit }) => {
-        let loaded: Loaded;
-        try {
-          loaded = { g: load([graph]), kinds: new Kinds([kinds]), commit };
-        } catch (e) {
-          return live && setFound({ problem: `The graph files can't be read: ${(e as Error).message}` });
-        }
-        if (live) setFound({ it: loaded });
-      },
-      (e) => live && setFound({ problem: e instanceof Refused ? e.message : String(e) }),
-    );
-    return () => {
-      live = false;
-    };
-  }, []); // once: moving about the network changes only the query
-  if (!found) return <p className="m-0 text-muted">Reading the network…</p>;
-  if ("problem" in found) return <Callout tone="warning">{found.problem}</Callout>;
-  return <Explorer {...found.it} shown={read(query)} onQuery={onQuery} onGo={onGo} />;
+  // Kept while the console is open, so coming back shows the network at once while it is read again.
+  const code = useFresh(service, "code", client.code);
+  return (
+    <Reading of={code} what="the network">
+      {(it) => <Loading code={it} shown={read(query)} onQuery={onQuery} onGo={onGo} />}
+    </Reading>
+  );
+}
+
+function Loading({
+  code: { graph, kinds, commit },
+  ...rest
+}: {
+  code: Code;
+  shown: Shown;
+  onQuery: (q: string) => void;
+  onGo: (to: string) => void;
+}) {
+  // The same commit is the same files: an answer read again draws nothing anew.
+  const loaded = useMemo((): Loaded | { problem: string } => {
+    try {
+      return { g: load([graph]), kinds: new Kinds([kinds]), commit };
+    } catch (e) {
+      return { problem: `The graph files can't be read: ${(e as Error).message}` };
+    }
+  }, [commit]); // eslint-disable-line react-hooks/exhaustive-deps
+  if ("problem" in loaded) return <Callout tone="warning">{loaded.problem}</Callout>;
+  return <Explorer {...loaded} {...rest} />;
 }
 
 function Explorer({
@@ -86,6 +96,7 @@ function Explorer({
       <div className="flex flex-wrap items-end gap-3">
         <div role="group" aria-label="Show" className="flex gap-2">
           <Button
+            className={PRESSED}
             aria-pressed={v.mode === "inside" && !!centre}
             disabled={!centre || !hasInside(g, centre)}
             onClick={() => go({ centre, mode: "inside", layout: shown.layout })}
@@ -93,6 +104,7 @@ function Explorer({
             Inside
           </Button>
           <Button
+            className={PRESSED}
             aria-pressed={v.mode === "around"}
             disabled={!centre}
             onClick={() => go({ centre, mode: "around", layout: shown.layout })}

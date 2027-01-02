@@ -84,7 +84,8 @@ made of and what uses what, as pgraph draws the files the engine reads from cubl
 is an address (`?centre=…&mode=around&layout=radial&selected=…`), so a view can be sent to someone, and
 the list under the picture shows the same nodes for whoever can't use a picture, or a browser without
 WebGL. An area that reads large files says so (`answers` in its `Area`); any other answer stops at a
-million bytes.
+million bytes. The drawing (sigma) is a file of its own (`dist/public/chunks/`), loaded only by a page
+that shows a picture.
 
 **No page waits for its service.** An area opens on its help and shows every tab at once; what they
 hold is read meanwhile (`useFresh`), with the last answer below until the new one comes and a line

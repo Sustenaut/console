@@ -6,7 +6,7 @@ Feature: The console, one place to run the platform from
     Given "dana@example.org" holds the roles "convergence, observability"
     When they open "/"
     Then the page is headed "What do you want to do?"
-    And the sidebar lists "Jobs, Approvals, Services, Releases, Repositories, Health, Access"
+    And the sidebar lists "Jobs, Approvals, Services, Releases, Repositories, Network, Health, Access"
     And the link "Open an admin window" goes to "/jobs?tab=start&job=window.open"
     And the link "Start a job" goes to "/jobs?tab=start"
 

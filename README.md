@@ -17,7 +17,7 @@ console what needs a person, the console says where to look and never that all i
 |---|---|
 | `packages/contract/` | What an area says about itself (`Area`, `Action`), what one with pages of its own gives and is given (`AreaApp`), and what the console works out for one person (`offered`): the sidebar, the search, the landing page and each area's page all come from that one list. `fresh.tsx` shows what was read before while it is read again. |
 | `packages/jobs/` | A service's jobs and their runs, as every area draws them: starting one, its plan, its steps and what may be done with it. An area is a filter over these. |
-| `packages/area-*/` | One package for each area: its name, what can be done there, which roles may, and where; and, once it has moved in, its pages (`area-access/src/app.tsx`). An area imports the contract, `packages/jobs`, `@sustenaut/ui` and React, and never another area or the app; `tests/features/areas.feature` fails when one does. |
+| `packages/area-*/` | One package for each area: its name, what can be done there, which roles may, and where; and, once it has moved in, its pages (`area-access/src/app.tsx`). An area imports the contract, `packages/jobs`, `@sustenaut/ui`, React and, for the Network, [`@sustenaut/pgraph`](https://github.com/Sustenaut/pgraph), and never another area or the app; `tests/features/areas.feature` fails when one does. |
 | `app/` | The container in the browser: who is signed in, the frame ([`@sustenaut/ui`](https://github.com/Sustenaut/ui)'s `ConsoleFrame`), the addresses and the pages. Dark mode follows the device until the person presses the switch beside the bell; their browser keeps that (`src/theme.ts`). |
 | `server/` | `node:http`, no framework, nothing kept but the tokens it traded: the built page, `GET /api/me` (who the sign-in proxy signed in, and this instance's sites), `GET /api/operations` (what runs), `/api/<area>/…` (what an area's own pages ask of its service) and `/healthz`. |
 | `k8s/` | The console behind its own oauth2-proxy. |
@@ -78,6 +78,13 @@ failure is noticed, beside each service's recorded outages of the last 30 days, 
 of the other: nobody has promised an uptime. Outages that are not known are said to be so, never to be
 none. What noticing leaves of the time is for restoring: the longest of the last goings back, or of the
 deploys where there was none, is held against it, from the engine's `times`.
+
+**The network is drawn from the graph files, and listed beside.** `/network` shows what our code is
+made of and what uses what, as pgraph draws the files the engine reads from cubletgraph-data. Each view
+is an address (`?centre=…&mode=around&layout=radial&selected=…`), so a view can be sent to someone, and
+the list under the picture shows the same nodes for whoever can't use a picture, or a browser without
+WebGL. An area that reads large files says so (`answers` in its `Area`); any other answer stops at a
+million bytes.
 
 **No page waits for its service.** An area opens on its help and shows every tab at once; what they
 hold is read meanwhile (`useFresh`), with the last answer below until the new one comes and a line

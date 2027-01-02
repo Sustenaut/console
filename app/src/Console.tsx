@@ -27,7 +27,6 @@ const app: App = {
   // oauth2-proxy's, which stands in front of the console's server.
   signIn: (back) => `/oauth2/start?rd=${encodeURIComponent(back)}`,
   signOut: "/oauth2/sign_out?rd=%2F",
-  outside: ["/oauth2/"],
   moved,
 };
 

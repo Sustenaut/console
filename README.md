@@ -15,7 +15,7 @@ console what needs a person, the console says where to look and never that all i
 
 | Path | What |
 |---|---|
-| `packages/frame/` | `@sustenaut/frame`: what this console shares with any other app of ours, to move to a repository of its own ([its README](packages/frame/README.md)). What an area says about itself and what is worked out from it for one person, the frame around every page, and the server with the checks that keep a person safe. It imports nothing of the console. |
+| [`@sustenaut/frame`](https://github.com/Sustenaut/frame) | A package, in a repository of its own: what the console shares with the dashboard. What an area says about itself and what is worked out from it for one person, the frame around every page, the server with the checks that keep a person safe, and the build. |
 | `packages/contract/` | What the console's own areas say and are given besides, as another service does their work: that service, its jobs, and what runs there. Areas import this, and never the frame. |
 | `packages/jobs/` | A service's jobs and their runs, as every area draws them: starting one, its plan, its steps and what may be done with it. An area is a filter over these. |
 | `packages/area-*/` | One package for each area: its name, what can be done there, which roles may, and where; and, once it has moved in, its pages (`area-access/src/app.tsx`). An area imports the contract, `packages/jobs`, `@sustenaut/ui`, React and, for the Network, [`@sustenaut/pgraph`](https://github.com/Sustenaut/pgraph), and never another area or the app; `tests/features/areas.feature` fails when one does. |

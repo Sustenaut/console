@@ -9,7 +9,7 @@
     ".": "./src/index.ts",
     "./fresh": "./src/fresh.ts"
   },
-  "dependencies": {
-    "@sustenaut/frame": "0.0.0"
+  "peerDependencies": {
+    "@sustenaut/frame": "*"
   }
 }

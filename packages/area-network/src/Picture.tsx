@@ -36,7 +36,7 @@ export function Picture({
 
   useEffect(() => {
     let live = true;
-    (async () => {
+    void (async () => {
       try {
         const { draw } = await import("@sustenaut/pgraph/draw");
         if (!live) return;

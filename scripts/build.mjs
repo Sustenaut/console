@@ -43,7 +43,7 @@ execFileSync(
   ["--no-install", "@tailwindcss/cli", "-i", "app/src/app.css", "-o", "dist/public/app.css", "--minify"],
   { stdio: "inherit" },
 );
-// The theme's dark colours follow the device. The switch (app/src/theme.ts) sets data-theme to have
+// The theme's dark colours follow the device. The switch (packages/frame/src/theme.ts) sets data-theme to have
 // either on any device, so the same colours are written once more under it, from the theme's tokens.
 const tokens = JSON.parse(readFileSync("node_modules/@sustenaut/theme/tokens.json", "utf8"));
 const own = (theme) => {

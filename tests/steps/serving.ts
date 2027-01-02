@@ -1,6 +1,13 @@
 // The real server on a port of its own, over a folder built like dist/public.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, request, type IncomingHttpHeaders, type OutgoingHttpHeaders } from "node:http";
+import {
+  createServer,
+  request,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  type OutgoingHttpHeaders,
+  type ServerResponse,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -33,17 +40,23 @@ export type Asked = {
   services?: Record<string, string>;
   traded?: Config["traded"];
   signIn?: SignIn;
+  /** Another app than the console, over the folder it is given. */
+  app?: (publicDir: string) => Handle;
 };
 
-/** The real server, up for as long as `use` takes. */
-export async function serving<T>(
-  { sites = {}, services = {}, traded = {}, signIn }: Partial<Asked>,
-  use: (port: number) => Promise<T>,
-): Promise<T> {
+type Handle = (req: IncomingMessage, res: ServerResponse) => void;
+type At = Partial<Pick<Asked, "sites" | "services" | "traded" | "signIn" | "app">>;
+const theConsole =
+  ({ sites = {}, services = {}, traded = {}, signIn }: At) =>
+  (publicDir: string) =>
+    createHandler({ port: 0, sites, services, traded, signIn, publicDir }, areas);
+
+/** The real server, up for as long as `use` takes: the console's, or another app's. */
+export async function serving<T>(at: At, use: (port: number) => Promise<T>): Promise<T> {
   const publicDir = mkdtempSync(join(tmpdir(), "console-"));
   mkdirSync(join(publicDir, "fonts"));
   for (const file of ["index.html", "app.js", "notes.txt", "fonts/a.woff2"]) writeFileSync(join(publicDir, file), file);
-  const server = createServer(createHandler({ port: 0, sites, services, traded, signIn, publicDir }, areas));
+  const server = createServer((at.app ?? theConsole(at))(publicDir));
   rmSync(publicDir, { recursive: true }); // read once, at start
   await new Promise<void>((up) => server.listen(0, "127.0.0.1", up));
   try {

@@ -13,6 +13,7 @@ export default defineConfig({
       "tests/steps/console.steps.tsx",
       "tests/steps/server.steps.ts",
       "tests/steps/areas.steps.ts",
+      "tests/steps/frame.steps.ts",
       "tests/steps/work.steps.ts",
       "tests/steps/access.steps.tsx",
       "tests/steps/jobs.steps.tsx",
@@ -31,7 +32,7 @@ export default defineConfig({
         "app/src/**/*.{ts,tsx}",
         "server/src/**/*.ts",
         "packages/*/src/**/*.ts",
-        "packages/{contract,jobs,area-jobs,area-services,area-approvals,area-releases,area-repositories,area-health,area-network}/src/*.tsx",
+        "packages/{frame,jobs,area-jobs,area-services,area-approvals,area-releases,area-repositories,area-health,area-network}/src/*.tsx",
       ],
       // The two entry points: the image's check in deploy.yml starts the built ones.
       exclude: ["app/src/main.tsx", "server/src/main.ts"],

@@ -6,6 +6,7 @@ export const releases: Area = {
   about: "Package versions, and what waits to be released.",
   icon: "releases",
   service: "convergence",
+  served: ["/releases/return"],
   actions: [
     {
       id: "releases.packages",

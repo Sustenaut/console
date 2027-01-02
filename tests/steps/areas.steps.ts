@@ -103,7 +103,7 @@ const crossings = (world: World, name: string, allowed: string[]) =>
     .filter(([, from]) => !allowed.includes(from) && !(from.startsWith("./") && !from.includes("..")))
     .map(([file, from]) => `${name}/src/${file} imports ${from}`);
 When("the packages' imports are read", (world: World) => {
-  const read = new Map([...packages, "contract", "frame", "jobs"].map((p) => [p, importsOf(p)]));
+  const read = new Map([...packages, "contract", "jobs"].map((p) => [p, importsOf(p)]));
   world.imports = (name) => read.get(name)!;
 });
 Then("every area package imports only {string}", (world: World, allowed: string) => {

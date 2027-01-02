@@ -115,7 +115,7 @@ When("they load the page again", async (world: World) => {
   cleanup();
   delete document.documentElement.dataset.theme;
   vi.resetModules();
-  await import("../../app/src/early"); // what the page's head runs
+  await import("@sustenaut/frame/early"); // what the page's head runs
   await open(world);
 });
 When("they press {string}", async (world: World, name: string) =>

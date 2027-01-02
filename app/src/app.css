@@ -1,9 +1,7 @@
-/* The console's stylesheet: Tailwind, the Sustenaut tokens and @sustenaut/ui's classes (theme.css
-   tells Tailwind to scan the library), the frame's (packages/frame), and this app's areas. The fonts are copied beside
-   the built file (scripts/build.mjs). */
+/* The console's stylesheet: Tailwind, what every app of the frame has (@sustenaut/frame), and this
+   app's areas. */
 @import "tailwindcss";
-@import "@sustenaut/ui/theme.css";
-@import "@sustenaut/theme/fonts.css";
+@import "@sustenaut/frame/style.css";
 
 @source ".";
 @source "../../packages";

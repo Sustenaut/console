@@ -78,7 +78,7 @@ export function createHandler({ sites, services, traded, signIn, publicDir }: Co
       if (!token) return json(401, '{"problem":"not signed in"}\n');
       tokenFor(token, to.scope).then(
         (its) =>
-          pass(req, to.base, req.url!.slice(`/api/${key}`.length), its).then(
+          pass(req, to.base, req.url!.slice(`/api/${key}`.length), its, to.most).then(
             (a) => json(a.status, a.body),
             () => res.destroy(), // the browser went away before it had said what it asks
           ),

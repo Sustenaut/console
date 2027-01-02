@@ -38,6 +38,9 @@ export type Area = {
   /** For an area whose pages are the console's own: the site that keeps its data and does its work.
    *  The console's server passes what they ask at /api/<key> on to that site's /console/<key>. */
   service?: string;
+  /** The most bytes one answer of its service may hold, for an area that reads large files; a
+   *  million when not said. */
+  answers?: number;
   actions: Action[];
   /** Things there can need a person: what they are, and the action that shows them. */
   watch?: { what: string; action: string };

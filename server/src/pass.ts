@@ -14,16 +14,16 @@ export const refused = (status: number, why: string): Passed => ({ status, body:
 
 /** Where an area's paths begin at its service, and the scope of the token that one takes, when it is
  *  not the person's own. */
-export type Route = { base: string; scope?: string };
+export type Route = { base: string; scope?: string; most?: number };
 
 /** The areas that have a service here. */
 export function routes(areas: Area[], { services, traded }: Pick<Config, "services" | "traded">): Map<string, Route> {
   return new Map(
-    areas.flatMap(({ key, service }): [string, Route][] => {
+    areas.flatMap(({ key, service, answers: most }): [string, Route][] => {
       if (!service) return [];
       if (Object.hasOwn(traded, service))
-        return [[key, { base: `${traded[service].at}/console/${key}`, scope: traded[service].scope }]];
-      return Object.hasOwn(services, service) ? [[key, { base: `${services[service]}/console/${key}` }]] : [];
+        return [[key, { base: `${traded[service].at}/console/${key}`, scope: traded[service].scope, most }]];
+      return Object.hasOwn(services, service) ? [[key, { base: `${services[service]}/console/${key}`, most }]] : [];
     }),
   );
 }
@@ -64,7 +64,13 @@ function below(base: string, rest: string): string | undefined {
 }
 
 /** The answer of the service whose paths begin at `base` to `rest`, the path and query below it. */
-export async function pass(req: IncomingMessage, base: string, rest: string, token: string): Promise<Passed> {
+export async function pass(
+  req: IncomingMessage,
+  base: string,
+  rest: string,
+  token: string,
+  most?: number,
+): Promise<Passed> {
   const to = below(base, rest);
   if (!to) return refused(404, "There is no such page");
   const headers: Record<string, string> = { accept: "application/json", authorization: `Bearer ${token}` };
@@ -79,7 +85,7 @@ export async function pass(req: IncomingMessage, base: string, rest: string, tok
   try {
     const signal = AbortSignal.timeout(TIMEOUT);
     const answer = await fetch(to, { method: req.method, headers, body, redirect: "error", signal });
-    const text = await whole(answer);
+    const text = await whole(answer, most);
     JSON.parse(text); // only JSON goes on to the page
     return { status: answer.status, body: text };
   } catch (e) {

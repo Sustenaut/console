@@ -20,6 +20,7 @@
       "plugin": "github.ghcr",
       "paths": [
         ".github/workflows/deploy.yml",
+        ".github/workflows/image.yml",
         "k8s/app.yaml",
         "k8s/kustomization.yaml"
       ],

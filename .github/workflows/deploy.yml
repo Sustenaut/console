@@ -1,10 +1,10 @@
-# Build and deploy the console (console.sustenaut.eu) once CI passes on a merge to main, or
-# by hand, with pubdeploy's k8s-deploy.yml. The image goes to GitHub's container registry as
-# ghcr.io/sustenaut/console, public: it holds the bundled server, its CSS and fonts, and no key.
-# Then k8s/, rendered with that image, goes to the Sustenaut k3s server over SSH and the
-# tailnet, where the deploy key can only run sustenaut-deploy: apply in namespace console and
-# wait, once DEPLOY_CONSOLE is on, which the deploy walk sets once every need before it is
-# ready.
+# Take the console's image that image.yml built (or build it, where that failed), and deploy
+# it (console.sustenaut.eu) once CI passes on a merge to main, or by hand, with pubdeploy's
+# k8s-deploy.yml. The image goes to GitHub's container registry as ghcr.io/sustenaut/console,
+# public: it holds the bundled server, its CSS and fonts, and no key. Then k8s/, rendered with
+# that image, goes to the Sustenaut k3s server over SSH and the tailnet, where the deploy key
+# can only run sustenaut-deploy: apply in namespace console and wait, once DEPLOY_CONSOLE is
+# on, which the deploy walk sets once every need before it is ready.
 #
 # Without SUSTENAUT_SERVER the image is built and pushed, and nothing is deployed.
 name: deploy
@@ -16,6 +16,8 @@ on:
   workflow_dispatch:
     inputs:
       commit: { description: "Go back to this commit (all 40 characters), which ran before. Merges are not deployed from then on.", type: string, default: '' }
+      digest: { description: "With commit: the image, as sha256:... Without it, the one that ran last. An image named here is never replaced by a patched one.", type: string, default: '' }
+      patch: { description: The nightly sets this. The digest is a patched image of what runs now., type: boolean, default: false }
       end_hold: { description: Deploy main again after going back, type: boolean, default: false }
 
 permissions:
@@ -26,11 +28,13 @@ permissions:
 
 jobs:
   deploy:
-    uses: Sustenaut/pubdeploy/.github/workflows/k8s-deploy.yml@ae8f7ed2b532b84c888ea83b48b54af7feab0f0f # v0.23.1
+    uses: Sustenaut/pubdeploy/.github/workflows/k8s-deploy.yml@df057c7e588661a95a56fd6d40acd90864733705 # v0.24.0
     with:
       image: ghcr.io/sustenaut/console
       deploys: k8s console DEPLOY_CONSOLE
       commit: ${{ inputs.commit || '' }}
+      digest: ${{ inputs.digest || '' }}
+      patch: ${{ inputs.patch || false }}
       end-hold: ${{ inputs.end_hold || false }}
       # The image starts as its own user without node_modules, serves its page, says nobody is
       # signed in without the proxy's headers, and refuses to start without its settings.

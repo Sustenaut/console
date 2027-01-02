@@ -114,12 +114,13 @@ three headers in front of it.
 
 ## Deploying
 
-`.github/workflows/deploy.yml` builds `ghcr.io/sustenaut/console` (public: no key in it) on each
-merge to main once CI has passed, and applies `k8s/` to namespace `console` on the Sustenaut k3s
+On each merge to main, `.github/workflows/image.yml` builds `ghcr.io/sustenaut/console` (public:
+no key in it) while CI runs. Once CI has passed, `deploy.yml` takes it and applies `k8s/` to namespace `console` on the Sustenaut k3s
 server once `DEPLOY_CONSOLE` is on.
 
 To go back to a version that ran before, start `deploy.yml` by hand with `commit`, all 40
-characters of it. Its image is kept, so nothing is built. The versions there are to go back
+characters of it. Its image is kept, so nothing is built. Where a version has two images, `digest`
+picks one; without it, the one that ran last is deployed. The versions there are to go back
 to are the [deployments](https://github.com/Sustenaut/console/deployments/main) that succeeded. From
 then on merges are not deployed, until someone starts `deploy.yml` with `end_hold`.
 
